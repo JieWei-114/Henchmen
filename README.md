@@ -7,6 +7,15 @@ each may do, let them work together, and make small models of your own.
 A Tauri app: Rust behind a React window. For macOS 13 or later on Apple silicon. Experimental, and
 made for one person on one machine.
 
+![A chat: Codex has written a change in a copy of its own, and Claude asks before it runs the tests](docs/images/chat.webp)
+
+| | |
+|---|---|
+| ![A model in training: its loss falls step by step](docs/images/train.webp) | ![What each plan and model used, by day](docs/images/usage.webp) |
+| **Models**: train one of your own on this Mac | **Usage**: what each agent used |
+
+The pictures show made-up data.
+
 ## What it does
 
 | Part | What you get |
