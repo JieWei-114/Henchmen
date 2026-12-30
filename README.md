@@ -21,10 +21,10 @@ The pictures show made-up data.
 | Part | What you get |
 |---|---|
 | **Chat** | Every agent in the same window, in the folder you choose. Pictures, PDF, Word, Excel and text can go along. Answers from the web carry a number after each fact, and every quote is looked up on its page. |
-| **While it works** | Say something and it reads it at its next step, or keep it for after; change it or take it back until then. An agent that is not sure asks you, with choices. Hand the work to another agent in the middle, say no and what to do instead, and let an answer you corrected teach it for next time. When a plan is used up, the next agent on your list goes on. |
+| **While it works** | Say something and it reads it at its next step, or keep it for after; change it or take it back until then. An agent that is not sure asks you, with choices. Hand the work to another agent in the middle, say no and what to do instead, and let an answer you corrected teach it for next time. When you press Stop, what was not read yet stays, and only you send it. When a plan is used up, the next agent on your list goes on in the same chat (*Settings*; nobody until you choose). |
 | **Rules** | Changes and commands wait for your yes. A folder can be offline: its agents get no network and no tools from outside. |
-| **Team** | Agents help each other, each with a role. Those that change files work alone in a copy of the repository; you see the change, then bring it in or leave it out. |
-| **By itself** | *Schedule* runs work at a set time. *Watch* follows feeds, numbers and pages without tokens. *Connections* reaches outside services: practice first, and when real each one waits for your yes. |
+| **Team** | Agents help each other, each with a role. Those that change files work alone in a copy of the repository; you see the change, then bring it in or leave it out. In a discussion they score each other without names. |
+| **By itself** | *Schedule* runs work at a set time, or reminds you once. *Watch* follows feeds, numbers and pages without tokens. *Connections* reaches outside services: practice first, and when real each one waits for your yes. |
 | **Tools** | MCP tools for Claude and Codex, all off until turned on. They run in a macOS sandbox, except the browser, which cannot start in one. |
 | **Models** | Download an open model, add or take away layers, width and parts, train it on your own examples, let a bigger model teach it, compare the two, and look inside. Everything happens on this Mac. |
 | **Voice** | Speak instead of typing (Chinese and English may be mixed), and have answers read aloud. |
@@ -54,11 +54,13 @@ model studio are set up from their pages, which say how much they download.
 
 [Conduit](https://github.com/JieWei-114/Conduit) is the other half, and optional. It holds the notes,
 tasks and skills the agents read, keeps their files, and does the searching on the web. The
-**Conduit** page connects the two in four steps.
+**Conduit** page connects the two in four steps. What waits for you here then shows on Conduit's
+Overview too; of an offline folder it says only that something waits.
 
 ## What leaves this Mac
 
 - What you write to an agent goes to whoever runs it. The local model sends nothing.
+- An agent that takes over reads what was said in the chat before: so does the company that runs it.
 - A search sends its words to the search engines chosen in Conduit, and opens the pages found.
 - Downloads of models, voices and tools.
 
@@ -67,6 +69,8 @@ Keys are shown to no agent. In an offline folder only the local model can work.
 ## Limits
 
 - An added tool that has begun to act cannot be forced to undo it: Stop ends the tool.
+- Messages that wait to be sent are kept in memory only. Slave asks before it closes while there are some.
+- An agent on this Mac asks you in its answer, not with choices to press.
 - The browser tool runs outside the sandbox.
 - The sandbox of the other added tools closes the folders you closed, the offline ones and Slave's own
   data. It leaves the rest open: a tool can reach the internet, and read and write your other files.

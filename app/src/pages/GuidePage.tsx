@@ -121,6 +121,8 @@ export function GuidePage({ run, onPage }: { run: Run; onPage: (page: Page) => v
         <ol>
           <li>Keep writing. &quot;Tell it now&quot; reaches it at its next step, and it goes on with that in mind. &quot;After this&quot; waits until it is done; until then you can change it or take it back. Pictures and files go along.</li>
           <li>Pick another agent and it takes over when this one is done, or at once if you press Take over now. It is given all that was said.</li>
+          <li>After a Stop, what it had not read stays above the message box as Not sent. Nothing sends it but you.</li>
+          <li>When a plan is used up, the next one under Settings, When a plan is used up, goes on in the same chat. Nobody does until you choose.</li>
           <li>Add or take away helpers at any time. Open the card of one at work to tell it something.</li>
           <li>When it needs a decision it asks, with answers to press. Say it your way, or press You decide. An agent on this Mac asks in its answer instead.</li>
           <li>To say no and what to do instead, press &quot;No, do this instead&quot;.</li>
