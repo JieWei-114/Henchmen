@@ -24,7 +24,7 @@ while read -r line; do
       echo '{"type":"result","subtype":"success"}' ;;
     *'"deny"'*) echo denied >> answers
       echo '{"type":"result","subtype":"success"}' ;;
-    *'"interrupt"'*) ;;
+    *'"interrupt"'*) [ -f yields ] && echo '{"type":"result","subtype":"error_during_execution"}' ;;
     *please-run*) n=$((n+1))
       echo '{"type":"control_request","request_id":"r'$$-$n'","request":{"subtype":"can_use_tool","tool_name":"Bash","tool_use_id":"t'$$-$n'","input":{"command":"make test"}}}' ;;
     *edit-in*) echo '{"type":"control_request","request_id":"e'$$'","request":{"subtype":"can_use_tool","tool_name":"Write","tool_use_id":"e'$$'","input":{"file_path":"'"$PWD"'/in.txt","content":"x"}}}' ;;
@@ -33,9 +33,15 @@ while read -r line; do
     *edit-hidden*) echo '{"type":"control_request","request_id":"h'$$'","request":{"subtype":"can_use_tool","tool_name":"Write","tool_use_id":"h'$$'","input":{"file_path":"'"$PWD"'/plain/x.json","content":"x"}}}' ;;
     *peek*) for f in ../closed/note ../data/config.json ../data/slave.db ok; do cat $f > /dev/null 2>&1 && echo "$f" >> seen; done
       echo end >> seen; echo '{"type":"result","subtype":"success"}' ;;
+    *'gave this conversation to you'*) ;;
     *crash*) echo "out of cheese" >&2; exit 3 ;;
     *own-group*) /usr/bin/python3 -c 'import os; os.setsid(); os.execv("/bin/sh", ["sh", "-c", "sleep 60 & echo $! > child; wait"])' & wait ;;
     *hang*) sleep 60 & echo $! > child; wait ;;
+    *work-on*) echo '{"type":"assistant","message":{"id":"w'$n'","content":[{"type":"text","text":"at it"}]}}' ;;
+    *meanwhile*) said=${line##*'"uuid":"'}; said=${said%%'"'*}
+      case "$line" in *too-late*) echo '{"type":"result","subtype":"success"}'; sleep 0.3 ;; esac
+      echo '{"type":"user","isReplay":true,"uuid":"'$said'","message":{"content":"x"}}'
+      echo '{"type":"result","subtype":"success"}' ;;
     *hello-limit*) echo '{"type":"rate_limit_event","rate_limit_info":{"unifiedWindows":{"five_hour":{"utilization":0.91,"resetsAt":4102444800}}}}'
       echo '{"type":"result","subtype":"success"}' ;;
     *hello*) echo '{"type":"result","subtype":"success"}' ;;
@@ -65,7 +71,7 @@ fn bench(idle: Duration) -> Bench {
     std::fs::write(data.join("config.json"), config.to_string()).unwrap();
     let (sender, notices) = mpsc::unbounded_channel();
     let sink = Box::new(move |n| drop(sender.send(n)));
-    let timing = Timing { idle, stop: Duration::from_millis(300) };
+    let timing = Timing { idle, stop: Duration::from_millis(300), crowded: || false };
     let runtime = Runtime::new(&data, timing, sink).unwrap();
     let chat = runtime.create(&project.display().to_string(), "a").unwrap().id;
     Bench { runtime, notices, chat, dir }
@@ -106,6 +112,216 @@ fn alive(pid: &str) -> bool {
 }
 
 const LONG: Duration = Duration::from_secs(60);
+
+/// What stands in the chat, without the agent's own steps.
+fn said(b: &Bench) -> Vec<String> {
+    let items = b.runtime.open(&b.chat).unwrap().1;
+    let ours = |i: &&slave_core::types::Item| matches!(i.kind, ItemKind::User | ItemKind::Note);
+    items.iter().filter(ours).map(|i| i.text.clone()).collect()
+}
+
+impl Bench {
+    async fn at_work(&mut self) {
+        self.runtime.send(&self.chat, "work-on").unwrap();
+        self.next(|e| matches!(e, Event::Item { item } if item.text == "at it").then_some(()))
+            .await;
+    }
+
+    fn waits(&self) -> Vec<String> {
+        self.runtime.later(&self.chat).said.into_iter().map(|s| s.text).collect()
+    }
+}
+
+#[tokio::test]
+async fn what_is_said_meanwhile_reaches_the_work_that_goes_on() {
+    for word in ["meanwhile", "meanwhile too-late"] {
+        let mut b = bench(LONG);
+        b.at_work().await;
+
+        b.runtime.say(&b.chat, word, &[], &[], true).await.unwrap();
+        b.turn_end().await;
+
+        assert_eq!(said(&b), ["work-on", word]);
+        assert!(b.waits().is_empty());
+        assert_eq!(b.file("args").lines().count(), 1, "one process, not stopped for it");
+        assert_eq!(b.file("got").matches(word).count(), 1, "said once");
+        // also one the agent read only after its answer belongs to this turn
+        assert!(!b.runtime.snapshot(&b.chat).unwrap().running);
+    }
+}
+
+#[tokio::test]
+async fn what_waits_can_be_changed_goes_after_the_work_and_stays_after_a_stop() {
+    let mut b = bench(LONG);
+    let chat = b.chat.clone();
+    b.at_work().await;
+    for text in ["hello one", "hello two", "work-on more"] {
+        b.runtime.say(&chat, text, &[], &[], false).await.unwrap();
+    }
+    let ids: Vec<String> = b.runtime.later(&chat).said.into_iter().map(|s| s.id).collect();
+    b.runtime.change_said(&chat, &ids[0], None, false).unwrap();
+    b.runtime.change_said(&chat, &ids[1], Some("hello 2"), false).unwrap();
+    assert_eq!(b.waits(), ["hello 2", "work-on more"]);
+    assert_eq!(said(&b), ["work-on"], "nothing of it is said yet");
+
+    b.runtime.say(&chat, "meanwhile", &[], &[], true).await.unwrap();
+    // each of them is a turn of its own
+    b.next(|e| matches!(e, Event::Item { item } if item.text == "work-on more").then_some(()))
+        .await;
+    assert_eq!(said(&b), ["work-on", "meanwhile", "hello 2", "work-on more"]);
+
+    b.runtime.say(&chat, "hello later", &[], &[], false).await.unwrap();
+    b.runtime.stop(&chat);
+    b.turn_end().await;
+    assert_eq!(b.waits(), ["hello later"], "a stop is a stop: nothing begins by itself");
+    let id = b.runtime.later(&chat).said[0].id.clone();
+    b.runtime.change_said(&chat, &id, Some("hello later"), true).unwrap();
+    b.turn_end().await;
+    assert_eq!((b.waits().len(), said(&b).last().unwrap().as_str()), (0, "hello later"));
+}
+
+#[tokio::test]
+async fn a_word_not_read_before_a_stop_waits_and_nothing_goes_on_with_it() {
+    let mut b = bench(LONG);
+    let chat = b.chat.clone();
+    std::fs::write(b.dir.path().join("project/yields"), "").unwrap();
+    b.at_work().await;
+    // it never says that it read it
+    b.runtime.say(&chat, "unread", &[], &[], true).await.unwrap();
+    b.next(|e| matches!(e, Event::Item { item } if item.text == "unread").then_some(())).await;
+    b.runtime.say(&chat, "hello after", &[], &[], false).await.unwrap();
+
+    b.runtime.stop(&chat);
+    b.turn_end().await;
+
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    assert_eq!(b.waits(), ["unread", "hello after"], "in the order they were said");
+    assert!(!b.runtime.snapshot(&chat).unwrap().running, "a stop is a stop");
+    assert_eq!(b.file("got").matches("unread").count(), 1);
+
+    // something else is asked for: they are still the user's to send
+    b.runtime.send(&chat, "work-on this").unwrap();
+    b.runtime.say(&chat, "meanwhile", &[], &[], true).await.unwrap();
+    b.turn_end().await;
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    assert_eq!(b.waits(), ["unread", "hello after"], "neither during it nor after it");
+    assert_eq!(b.file("got").matches("unread").count(), 1);
+    assert_eq!(b.runtime.goes_on().unwrap().len(), 1, "asked about before Slave closes");
+}
+
+#[tokio::test]
+async fn who_takes_over_hears_a_word_not_read_before_once() {
+    let mut b = bench(LONG);
+    let chat = b.chat.clone();
+    std::fs::write(b.dir.path().join("project/yields"), "").unwrap();
+    b.at_work().await;
+    b.runtime.say(&chat, "unread", &[], &[], true).await.unwrap();
+    b.next(|e| matches!(e, Event::Item { item } if item.text == "unread").then_some(())).await;
+
+    b.runtime.choose(&chat, "b", true).unwrap();
+    b.next(|e| matches!(e, Event::Later { agent, .. } if agent == "b").then_some(())).await;
+
+    b.next(|e| matches!(e, Event::Running { running: true }).then_some(())).await;
+    // what waits for it is given along with the next word
+    b.runtime.say(&chat, "meanwhile", &[], &[], true).await.unwrap();
+    b.turn_end().await;
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    let got = b.file("got");
+    let at =
+        got.lines().position(|l| l.contains("The user gave this conversation to you")).unwrap();
+    let theirs: Vec<&str> = got.lines().skip(at).collect();
+    assert_eq!(theirs[0].matches("unread").count(), 1, "in what was said before: {got}");
+    assert!(!theirs[1..].concat().contains("unread"), "and not once more: {got}");
+    assert!(b.waits().is_empty());
+}
+
+#[tokio::test]
+async fn a_picture_not_seen_before_a_stop_goes_along_when_it_is_said_again() {
+    let mut b = bench(LONG);
+    let chat = b.chat.clone();
+    std::fs::write(b.dir.path().join("project/yields"), "").unwrap();
+    let picture = "data:image/png;base64,iVBORw0KGgo=".to_owned();
+    b.at_work().await;
+    b.runtime.say(&chat, "hello look", &[picture], &[], true).await.unwrap();
+    b.next(|e| matches!(e, Event::Item { item } if item.text == "hello look").then_some(())).await;
+    b.runtime.stop(&chat);
+    b.turn_end().await;
+
+    let id = b.runtime.later(&chat).said[0].id.clone();
+    b.runtime.change_said(&chat, &id, Some("hello look"), true).unwrap();
+    b.turn_end().await;
+
+    let got = b.file("got");
+    let with = got.lines().filter(|l| l.contains("\"data\":\"iVBORw0KGgo=\"")).count();
+    assert_eq!(with, 2, "when it was said, and when it was said again: {got}");
+    assert_eq!(said(&b).iter().filter(|t| *t == "hello look").count(), 1, "in the chat once");
+}
+
+#[tokio::test]
+async fn a_choice_for_later_does_not_outlive_the_next_one() {
+    let mut b = bench(LONG);
+    let chat = b.chat.clone();
+    b.at_work().await;
+    b.runtime.choose(&chat, "b", false).unwrap();
+    b.runtime.stop(&chat);
+    b.next(|e| matches!(e, Event::Later { agent, .. } if agent == "b").then_some(())).await;
+
+    b.runtime.choose(&chat, "a", false).unwrap();
+    b.runtime.send(&chat, "hello").unwrap();
+    b.turn_end().await;
+
+    assert_eq!(b.runtime.open(&chat).unwrap().0.agent, "a");
+    assert_eq!(b.runtime.later(&chat).next, None);
+}
+
+#[tokio::test]
+async fn another_agent_can_be_picked_while_one_works() {
+    let agent = |b: &Bench| b.runtime.open(&b.chat).unwrap().0.agent;
+    let mut b = bench(LONG);
+    let chat = b.chat.clone();
+
+    // after the work, and the choice can be taken back
+    b.at_work().await;
+    b.runtime.choose(&chat, "b", false).unwrap();
+    assert_eq!((agent(&b).as_str(), b.runtime.later(&chat).next.as_deref()), ("a", Some("b")));
+    b.runtime.choose(&chat, "a", false).unwrap();
+    assert_eq!(b.runtime.later(&chat).next, None);
+    b.runtime.choose(&chat, "b", false).unwrap();
+    b.runtime.say(&chat, "meanwhile", &[], &[], true).await.unwrap();
+    b.next(|e| matches!(e, Event::Later { agent, .. } if agent == "b").then_some(())).await;
+    assert_eq!(said(&b), ["work-on", "meanwhile", "B takes over: you chose it"]);
+
+    // at once: the one at work is stopped, and the other goes on with it
+    b.at_work().await;
+    b.runtime.choose(&chat, "a", true).unwrap();
+    b.next(|e| matches!(e, Event::Later { agent, .. } if agent == "a").then_some(())).await;
+    b.next(|e| matches!(e, Event::Running { running: true }).then_some(())).await;
+    for _ in 0..50 {
+        if b.file("got").contains("The user gave this conversation to you") {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("the other did not go on: {}", b.file("got"));
+}
+
+#[tokio::test]
+async fn helpers_can_be_changed_while_the_agent_works() {
+    let mut b = bench(LONG);
+    b.at_work().await;
+
+    b.runtime.set_team(&b.chat, &["b".into()]).unwrap();
+
+    assert!(b.runtime.snapshot(&b.chat).unwrap().running, "its work goes on");
+    assert_eq!(b.runtime.open(&b.chat).unwrap().0.team, ["b"]);
+    b.runtime.say(&b.chat, "meanwhile", &[], &[], true).await.unwrap();
+    b.turn_end().await;
+    b.runtime.send(&b.chat, "hello").unwrap();
+    b.turn_end().await;
+    let args = b.file("args");
+    let starts: Vec<&str> = args.lines().collect();
+    assert!(starts.len() == 2 && starts[1].contains("--resume"), "anew, to know them: {args}");
+}
 
 #[tokio::test]
 async fn nothing_runs_until_the_user_says_so() {

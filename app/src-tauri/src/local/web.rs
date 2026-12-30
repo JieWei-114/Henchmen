@@ -65,6 +65,12 @@ impl Looked {
         (self.read, self.failed) = (0, 0);
     }
 
+    /// The user said more in the middle of the work.
+    pub fn also(&mut self, said: &str) {
+        self.named.push_str(said);
+        self.named.push('\n');
+    }
+
     pub fn read_any(&self) -> bool {
         self.read > 0
     }

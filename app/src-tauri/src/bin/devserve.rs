@@ -77,6 +77,7 @@ async fn serve() -> Result<(), Box<dyn std::error::Error>> {
     });
     let runtime = Runtime::new(&data, Timing::default(), sink)?;
     tokio::spawn(Runtime::keep_time(Arc::downgrade(&runtime)));
+    tokio::spawn(Runtime::keep_conduit_told(Arc::downgrade(&runtime)));
     runtime.serve_pages(Box::new(|path| {
         let kind = match path.rsplit('.').next()? {
             "html" => "text/html",

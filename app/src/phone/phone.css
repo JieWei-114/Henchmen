@@ -30,10 +30,14 @@ input, textarea { font-size: 16px; }
 .phone .tool .head { flex-wrap: wrap; }
 .phone .task { flex-basis: 100%; order: 1; }
 .phone .ask button { flex: 1; }
+.phone .ask .aside input { flex-basis: 100%; }
 .phone .diff { max-height: 45dvh; }
-.phone form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-2); padding: var(--s-2) var(--s-3) calc(var(--s-2) + env(safe-area-inset-bottom)); border-top: 1px solid var(--border-soft); }
-.phone form .pictures { flex-basis: 100%; padding-top: var(--s-1); }
-.phone textarea { flex: 1; min-width: 0; padding: var(--s-2) var(--s-3); resize: none; background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--r-md); }
+.writes { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: var(--s-2); padding: var(--s-2) var(--s-3) calc(var(--s-2) + env(safe-area-inset-bottom)); border-top: 1px solid var(--border-soft); }
+.writes .pictures { flex-basis: 100%; padding-top: var(--s-1); }
+/* the whole width for the words; the buttons under it */
+.writes textarea { flex: 1 1 70%; }
+.writes button.primary { min-width: 104px; }
+.phone textarea { min-width: 0; padding: var(--s-2) var(--s-3); resize: none; background: var(--bg-inset); border: 1px solid var(--border); border-radius: var(--r-md); }
 
 .pair { display: grid; gap: var(--s-4); max-width: 360px; margin: 0 auto; padding: 15dvh var(--s-5) 0; }
 .pair h1, .pair p { margin: 0; }

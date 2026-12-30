@@ -415,6 +415,22 @@ impl Runtime {
                 let what = format!("wrote: {}", text("text"));
                 self.log(&phone.name, &id, &project(&id)?, &what, "")?;
             }
+            "say" => {
+                let what = format!("said meanwhile: {}", text("text"));
+                self.log(&phone.name, &id, &project(&id)?, &what, "")?;
+            }
+            "said" => {
+                let what = if args["text"].is_string() {
+                    format!("changed what waits: {}", text("text"))
+                } else {
+                    "took back what waited".into()
+                };
+                self.log(&phone.name, &id, &project(&id)?, &what, "")?;
+            }
+            "answer" => {
+                self.answer(&id, &text("approval"), &text("text"), &phone.name)?;
+                return Ok(Value::Null);
+            }
             "stop" => self.log(&phone.name, &id, &project(&id)?, "stopped the work", "")?,
             "create" => {
                 // a folder the user opened on the Mac before

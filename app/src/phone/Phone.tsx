@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { apply, folderName, named, tightest, until, usedNow, withMember } from '../core/state';
 import { quietly } from '../ui/useDraft';
 import { useView } from '../core/useView';
+import { QuestionCard } from '../chat/QuestionCard';
 import { ToolCard } from '../chat/ToolCard';
 import type { Agent, AtWork, Chat, Command, Notice, Overview } from '../core/types';
 import { NotPaired, api } from './bridge';
@@ -193,6 +194,15 @@ export function Phone() {
       }
     });
 
+  const answer = (chat: string, approval: string, text: string) =>
+    run(async () => {
+      try {
+        await api.answer(chat, approval, text);
+      } finally {
+        await look();
+      }
+    });
+
   if (view) {
     return (
       <ChatPage
@@ -209,7 +219,16 @@ export function Phone() {
         onDecide={decide}
         onStop={() => run(() => api.stop(view.chat.id))}
         onError={setError}
-        onSend={(text, discuss, pictures, files) => run(() => (discuss ? api.discuss : api.send)(view.chat.id, text, pictures, files))}
+        onAnswer={answer}
+        onSay={(chat, text) => run(() => api.say(chat, text, [], [], true))}
+        onSaid={(said, text, now) => run(() => api.said(view.chat.id, said, text, now))}
+        onSend={(text, how, pictures, files) =>
+          run(() =>
+            how === 'now' || how === 'after'
+              ? api.say(view.chat.id, text, pictures, files, how === 'now')
+              : (how === 'discuss' ? api.discuss : api.send)(view.chat.id, text, pictures, files),
+          )
+        }
         onSettle={async (item, take) => {
           await run(() => api.settle(view.chat.id, item, take));
         }}
@@ -242,7 +261,11 @@ export function Phone() {
             <button className="from" onClick={() => run(() => open(w.top))}>
               {w.title || 'New chat'} <small>{w.agent}</small>
             </button>
-            {w.item.tool && <ToolCard once tool={w.item.tool} onDecide={(approval, allow) => decide(w.chat, approval, allow)} />}
+            {w.item.tool?.action === 'ask' ? (
+              <QuestionCard item={w.item} onAnswer={(approval, text) => answer(w.chat, approval, text)} />
+            ) : (
+              w.item.tool && <ToolCard once tool={w.item.tool} onDecide={(approval, allow) => decide(w.chat, approval, allow)} />
+            )}
             {w.item.member?.change && (
               <button onClick={() => run(() => open(w.top))}>Look at what {w.item.member.agent} changed</button>
             )}

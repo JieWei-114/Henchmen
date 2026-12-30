@@ -42,6 +42,11 @@ export const api = {
   fileState: (id: string, key: string, name: string, file?: number) => call<Given>('file_state', { id, key, name, file }),
   fileDrop: (id: string, key: string, file?: number) => call<null>('file_drop', { id, key, file }),
   fileKeep: (id: string, item: string, file: number) => call<null>('file_keep', { id, item, file }),
+  /** While its agent works: `now` into that work, otherwise after it. */
+  say: (id: string, text: string, pictures: string[], files: number[], now: boolean) => call<null>('say', { id, text, pictures, files, now }),
+  /** Changes one that waits; without text it is taken back. */
+  said: (id: string, said: string, text: string | null, now: boolean) => call<null>('said', { id, said, text, now }),
+  answer: (id: string, approval: string, text: string) => call<null>('answer', { id, approval, text }),
   picture: (id: string, name: string) => call<string>('picture', { id, name }),
   settle: (id: string, item: string, take: boolean) => call<null>('settle', { id, item, take }),
   decide: (id: string, approval: string, allow: boolean) => call<null>('decide', { id, approval, allow }),

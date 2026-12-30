@@ -3,8 +3,8 @@
 //! may ask. What may be read or done is decided in Conduit, by the key.
 
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, PoisonError};
-use std::time::Duration;
+use std::sync::{Arc, Mutex, PoisonError, Weak};
+use std::time::{Duration, Instant};
 
 use reqwest::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE};
 use serde::Serialize;
@@ -13,7 +13,9 @@ use tokio::io::{AsyncWriteExt, BufReader, Lines};
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::sync::mpsc;
 
+use super::phone::Waiting;
 use super::{Runtime, lock};
+use crate::types::Action;
 
 /// As the agents know it. Not just `conduit`: Codex may have one of that name from the user.
 pub const SERVER: &str = "slave_conduit";
@@ -50,6 +52,26 @@ pub struct State {
     /// How many tools an agent gets.
     tools: Option<usize>,
     problem: Option<String>,
+}
+
+/// By which macOS knows Slave: `identifier` in `tauri.conf.json`.
+const APP: &str = "dev.vey.slave.next";
+/// Conduit forgets what waits here when it has not heard it for a minute and a half.
+const SAY_AGAIN: Duration = Duration::from_secs(30);
+
+/// One line of Conduit's overview: what is asked, by whom, and where.
+fn waiting_line(waiting: &Waiting, folder: &str) -> Value {
+    let item = &waiting.item;
+    let changed = item.member.as_ref().and_then(|m| m.change.as_ref()).is_some();
+    let title = match &item.tool {
+        Some(tool) if tool.action == Action::Ask => format!("Asks you: {}", tool.target),
+        Some(tool) => format!("Asks to go on: {}", tool.target),
+        None if changed => "Changed files, to bring in or leave out".into(),
+        None => "Waits for you".into(),
+    };
+    let about = [waiting.agent.as_str(), waiting.title.as_str(), folder];
+    let about: Vec<&str> = about.into_iter().filter(|part| !part.is_empty()).collect();
+    json!({ "id": item.id, "title": title, "about": about.join(" · ") })
 }
 
 /// One agent's connection.
@@ -211,6 +233,53 @@ impl Runtime {
         keep_secret(&path, key)
     }
 
+    /// Tells Conduit's overview what waits for the user here, for as long as Slave runs and is
+    /// connected with it. The yes itself is given here only.
+    pub async fn keep_conduit_told(runtime: Weak<Self>) {
+        let mut said: Option<(Value, Instant)> = None;
+        while let Some(runtime) = runtime.upgrade() {
+            if runtime.notes_open() {
+                let items = runtime.waiting_lines();
+                let nothing = items.as_array().is_none_or(Vec::is_empty);
+                let old = match &said {
+                    Some((before, at)) => *before == items && (nothing || at.elapsed() < SAY_AGAIN),
+                    None => nothing,
+                };
+                // not open now, or one too old to know this: said again the next time
+                if !old && runtime.tell_conduit(&items).await.is_ok() {
+                    said = Some((items, Instant::now()));
+                }
+            }
+            drop(runtime);
+            tokio::time::sleep(Duration::from_secs(4)).await;
+        }
+    }
+
+    fn waiting_lines(&self) -> Value {
+        let waiting = self.at_work().map(|now| now.waiting).unwrap_or_default();
+        let line = |w: &Waiting| {
+            let project = lock(&self.store).chat(&w.top).map(|c| c.project).unwrap_or_default();
+            // agents of other companies read what Conduit has: of an offline folder only that
+            if self.offline(&project).unwrap_or(true) {
+                return json!({ "id": w.item.id, "title": "Something waits for you", "about": w.agent });
+            }
+            waiting_line(w, project.rsplit('/').next().unwrap_or_default())
+        };
+        waiting.iter().map(line).collect()
+    }
+
+    async fn tell_conduit(&self, items: &Value) -> Result<(), String> {
+        let link = self.conduit_link("", "")?;
+        let mut url = reqwest::Url::parse(&link.url).map_err(|e| e.to_string())?;
+        url.set_path("/api/ai/waits");
+        let said = json!({ "app": APP, "name": "Slave", "items": items });
+        let request = link.http.post(url).timeout(Duration::from_secs(5));
+        let request = request.header(AUTHORIZATION, format!("Bearer {}", link.key));
+        let sent = request.header(CONTENT_TYPE, "application/json").body(said.to_string()).send();
+        let answer = sent.await.map_err(|e| e.without_url().to_string())?;
+        if answer.status().is_success() { Ok(()) } else { Err(answer.status().to_string()) }
+    }
+
     fn conduit_link(&self, chat: &str, folder: &str) -> Result<Link, String> {
         let config = self.config();
         let key = std::fs::read_to_string(self.conduit_key());
@@ -368,6 +437,30 @@ now: {e}. Say so if the work needs it.") } }),
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn conduit_brings_forward_the_app_this_is() {
+        let config: Value = serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
+        assert_eq!(config["identifier"], APP);
+    }
+
+    #[test]
+    fn a_line_says_what_is_asked_by_whom_and_where() {
+        let item = json!({ "id": "7", "kind": "tool", "tool": {
+            "action": "run", "target": "make deploy", "status": "waiting", "approval": "a" } });
+        let waiting = Waiting {
+            chat: "c".into(),
+            top: "c".into(),
+            title: "Release".into(),
+            agent: "Codex".into(),
+            item: serde_json::from_value(item).unwrap(),
+        };
+
+        let line = waiting_line(&waiting, "shop");
+
+        assert_eq!(line["title"], "Asks to go on: make deploy");
+        assert_eq!(line["about"], "Codex · Release · shop");
+    }
 
     #[test]
     fn an_answer_is_found_as_a_body_and_as_an_event() {

@@ -95,3 +95,18 @@ test('what a search led to is drawn, and the drawing comes to an end', () => {
     expect(drawnFrom(from, sought)).toBe(from);
   }
 });
+
+test('what waits, and who takes over, is known at once and leaves the chat as it is', () => {
+  const later = { said: [{ id: 's', text: 'and this', pictures: 0, files: [], now: true, held: false }], next: 'b' };
+  let v = apply(view([{ id: 'a', kind: 'text', text: 'x' }]), { chat: 'c', type: 'later', later, agent: 'a', team: ['b'] });
+  expect([v.later, v.chat.agent, v.chat.team, v.running]).toEqual([later, 'a', ['b'], true]);
+
+  v = apply(v, { chat: 'c', type: 'later', later: { said: [], next: null }, agent: 'b', team: ['b'] });
+  expect([v.later?.next, v.chat.agent, v.items.length]).toEqual([null, 'b', 1]);
+});
+
+test('a question and its answer stay to be seen among the steps', () => {
+  const step = (id: string, action: 'read' | 'ask'): Item => ({ id, kind: 'tool', text: '', tool: { action, target: id, status: 'done' } });
+  const rows = grouped([step('1', 'read'), step('2', 'read'), step('3', 'read'), step('4', 'ask'), step('5', 'read')]);
+  expect(rows.map((r) => (Array.isArray(r) ? r.length : r.id))).toEqual([3, '4', '5']);
+});

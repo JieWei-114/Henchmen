@@ -10,6 +10,9 @@ import { Pictures } from './Pictures';
 import { Files } from './Files';
 import { SpentLine } from './SpentLine';
 import { ACCESS, type View, add, drawnFrom, folderName, grouped, summary, tokens, waits } from '../core/state';
+import { QuestionCard } from './QuestionCard';
+import { Waiting } from './Waiting';
+import { Feedback } from './Feedback';
 import { ToolCard } from './ToolCard';
 import { CopyButton } from '../ui/CopyButton';
 import { Guard } from '../ui/Guard';
@@ -28,7 +31,13 @@ interface Props {
   onNew: () => void;
   onPage: (page: Page) => void;
   onRename: (title: string) => void;
-  onAgent: (agent: string) => void;
+  /** `now` stops the one at work. */
+  onAgent: (agent: string, now?: boolean) => void;
+  onAnswer: (approval: string, text: string) => Promise<boolean>;
+  /** A word to the agent or a helper in the middle of its work. */
+  onSay: (chat: string, text: string) => Promise<boolean>;
+  onSaid: (said: string, text: string | null, now: boolean) => Promise<boolean>;
+  onTeach: (agent: string, lesson: string) => Promise<boolean>;
   onSend: (text: string, how: How, pictures: string[], files: number[]) => Promise<boolean>;
   onTeam: (team: string[]) => void;
   teams: Team[];
@@ -101,13 +110,13 @@ function Details({ view }: { view: View }) {
   );
 }
 
-function TeamPicker({ chat, agents, rules, teams, offline, disabled, onTeam, onSaved, onPage }: {
+function TeamPicker({ chat, agents, rules, teams, offline, running, onTeam, onSaved, onPage }: {
   chat: Chat;
   agents: Agent[];
   rules: Rule[];
   teams: Team[];
   offline: boolean;
-  disabled: boolean;
+  running: boolean;
   onSaved: (team: Team) => void;
   onTeam: (team: string[]) => void;
   onPage: (page: Page) => void;
@@ -127,12 +136,13 @@ function TeamPicker({ chat, agents, rules, teams, offline, disabled, onTeam, onS
           The agent stays in charge, and gives parts of the work to those you tick: one reads many files, say, and
           another checks the result. Each uses its own plan. Tick none and it works alone.
         </p>
+        {running && <p>The agent is at work: one you take out gets nothing more, and it can give work to a new one from your next message on.</p>}
         {agents.map((a) => (
           <label key={a.id}>
             <input
               type="checkbox"
               checked={chat.team.includes(a.id)}
-              disabled={disabled || (!chat.team.includes(a.id) && !usable(a))}
+              disabled={!chat.team.includes(a.id) && !usable(a)}
               onChange={(e) =>
                 onTeam(e.target.checked ? [...chat.team, a.id] : chat.team.filter((id) => id !== a.id))
               }
@@ -140,12 +150,12 @@ function TeamPicker({ chat, agents, rules, teams, offline, disabled, onTeam, onS
             {a.name}
           </label>
         ))}
-        <button disabled={disabled || !all.length} onClick={() => onTeam(all)}>
+        <button disabled={!all.length} onClick={() => onTeam(all)}>
           Everyone in "Who does what"
         </button>
         {!offline &&
           teams.map((team) => (
-            <button key={team.id} title={team.about} disabled={disabled} onClick={() => onSaved(team)}>
+            <button key={team.id} title={team.about} onClick={() => onSaved(team)}>
               Team {team.name}
             </button>
           ))}
@@ -248,6 +258,10 @@ export function ChatView(props: Props) {
     [chat.id],
   );
 
+  const say = useRef(props.onSay);
+  say.current = props.onSay;
+  const sayHere = useCallback((text: string) => say.current(chat.id, text), [chat.id]);
+
   const show = (item: Item) => (
     <Guard key={item.id} instead={<div className="item">{item.text || 'This step could not be shown.'}</div>}>
       {draw(item)}
@@ -265,9 +279,12 @@ export function ChatView(props: Props) {
         onSettle={(take) => onSettle(item.id, take)}
         onUndo={() => props.onUndo(item.id)}
         onDecide={onDecide}
+        onSay={props.onSay}
       />
+    ) : item.tool?.action === 'ask' ? (
+      <QuestionCard key={item.id} item={item} onAnswer={props.onAnswer} />
     ) : item.tool ? (
-      <ToolCard key={item.id} tool={item.tool} onDecide={decideHere} />
+      <ToolCard key={item.id} tool={item.tool} onDecide={decideHere} onSay={sayHere} />
     ) : (
       <div key={item.id} data-item={item.id} className={`item ${item.kind}${item.id === target ? ' target' : ''}`}>
         <Pictures names={item.pictures} load={(name) => api.picture(chat.id, name)} />
@@ -277,6 +294,9 @@ export function ChatView(props: Props) {
           <>
             <ReadButton text={item.text} onError={onError} />
             <CopyButton className="read" what="Copy this answer" text={() => item.text} />
+            {!running && item === items.at(-1) && agent && (
+              <Feedback agent={agent.name} onTell={(text) => onSend(text, 'send', [], [])} onRemember={(lesson) => props.onTeach(agent.id, lesson)} />
+            )}
           </>
         )}
       </div>
@@ -329,16 +349,26 @@ export function ChatView(props: Props) {
           </button>
         </div>
       )}
+      <Waiting
+        later={view.later ?? { said: [], next: null }}
+        running={running}
+        next={view.later?.next ? (agents.find((a) => a.id === view.later?.next)?.name ?? view.later.next) : undefined}
+        onChange={props.onSaid}
+        onSwitchNow={() => view.later?.next && onAgent(view.later.next, true)}
+        onKeepAgent={() => onAgent(chat.agent)}
+      />
       <Composer
         running={running}
         closed={closed}
         placeholder={
-          waiting
-            ? 'Answer the question above first'
-            : closed
+          closed
               ? access === 'none'
                 ? 'No agent may see this folder. Change it in Settings, Folders.'
                 : 'Only an agent on this Mac may see this folder. Pick one below.'
+              : waiting
+                ? 'It waits for you above. You can also say something here'
+              : running
+                ? 'Say something while it works'
               : others.length
                 ? 'Write a message, / for commands, @ to ask another chat'
                 : 'Write a message, or / for commands'
@@ -349,9 +379,8 @@ export function ChatView(props: Props) {
           <>
             <select
               aria-label="Agent of this chat"
-              title="Who answers. Another agent goes on from here: it is given what was said so far."
-              value={chat.agent}
-              disabled={running}
+              title={running ? 'Another agent takes over when this work is done, or at once if you say so' : 'Who answers. Another agent goes on from here: it is given what was said so far.'}
+              value={view.later?.next ?? chat.agent}
               onChange={(e) => onAgent(e.target.value)}
             >
               {!agents.some((a) => a.id === chat.agent) && <option>{chat.agent}</option>}
@@ -362,7 +391,7 @@ export function ChatView(props: Props) {
               ))}
             </select>
             {agent?.leads !== false && (
-              <TeamPicker chat={chat} agents={agents} rules={rules} teams={props.teams} offline={offline} disabled={running} onTeam={onTeam} onSaved={props.onSaved} onPage={onPage} />
+              <TeamPicker chat={chat} agents={agents} rules={rules} teams={props.teams} offline={offline} running={running} onTeam={onTeam} onSaved={props.onSaved} onPage={onPage} />
             )}
           </>
         }

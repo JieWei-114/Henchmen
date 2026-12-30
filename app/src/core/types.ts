@@ -1,7 +1,8 @@
 export type ToolStatus = 'running' | 'waiting' | 'done' | 'failed' | 'denied';
 
 export interface Tool {
-  action: 'edit' | 'run' | 'read' | 'send' | 'other';
+  /** `ask`: a question to the user, and in `output` what they said. */
+  action: 'edit' | 'run' | 'read' | 'send' | 'ask' | 'other';
   target: string;
   diff?: string;
   output?: string;
@@ -50,6 +51,27 @@ export interface Item {
   /** Names of pictures the user sent with it. */
   pictures?: string[];
   files?: ChatFile[];
+  /** The answers to pick from, when it asks the user. */
+  choices?: { label: string; about: string }[];
+}
+
+/** A message written while the agent works, not given to it yet. */
+export interface Said {
+  id: string;
+  text: string;
+  pictures: number;
+  files: string[];
+  /** For the work that goes on, not for after it. */
+  now: boolean;
+  /** The work it was for was cut off: only the user sends it. */
+  held: boolean;
+}
+
+/** What waits in a chat until its agent can take it. */
+export interface Later {
+  said: Said[];
+  /** The agent that goes on after this one. */
+  next: string | null;
 }
 
 /** A file of a message; it is in Conduit. */
@@ -150,6 +172,8 @@ export interface Config {
   blocked: string[];
   local_ports: string[];
   limits: { helpers_at_once: number; parts_a_message: number; plan_percent: number };
+  /** Who goes on when an agent's plan is used up, the first choice first. */
+  takeover: string[];
   voice: {
     model: string;
     words: string;
@@ -268,6 +292,10 @@ export interface Plan {
   text: string;
   time: string;
   days: number[];
+  /** Only once, on this day (YYYY-MM-DD); empty is every week on `days`. */
+  date: string;
+  /** The user is only told the text: no agent, no tokens. */
+  remind: boolean;
   on: boolean;
   /** Minutes until it comes again; 0 is once a day. */
   every: number;
@@ -472,6 +500,7 @@ export type Notice = { chat: string; n?: number } & (
   | { type: 'spent'; spent: Spent }
   | { type: 'status'; text: string }
   | { type: 'running'; running: boolean }
+  | { type: 'later'; later: Later; agent: string; team: string[] }
   | { type: 'exam' }
   | { type: 'planned' }
   | { type: 'phone' }

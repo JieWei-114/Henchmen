@@ -1,3 +1,4 @@
+import { PageTitle } from '../ui/PageTitle';
 import { useEffect, useState } from 'react';
 import { api } from '../core/bridge';
 import { type By, KINDS, percent, shares, size, sorted } from '../core/size';
@@ -46,7 +47,7 @@ export function ResourcesPage({ run }: { run: Run }) {
   return (
     <div className="page resources">
       <header>
-        <h1>Resources</h1>
+        <PageTitle>Resources</PageTitle>
       </header>
       <section className="card">
         <h2>

@@ -4,6 +4,7 @@
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -12,6 +13,8 @@ use slave_core::rules::Rule;
 use slave_core::runtime::{Event, Notice, Runtime, Timing};
 use slave_core::types::{Item, ItemKind, Spent, ToolStatus};
 use tokio::sync::mpsc;
+
+static CROWDED: AtomicBool = AtomicBool::new(false);
 
 fn say(line: Value) {
     println!("{line}");
@@ -70,6 +73,9 @@ fn agent(args: &[String]) {
         let message = text.rsplit("new message:\n\n").next().unwrap();
         if message.contains("please sleep") {
             std::thread::sleep(Duration::from_secs(15));
+        }
+        if message.starts_with("The user gave this conversation to you") {
+            std::thread::sleep(Duration::from_secs(2));
         }
         if text.starts_with("You check") {
             answer(if resumed { "OK, repaired" } else { "**PROBLEM** f:1 is wrong" });
@@ -150,6 +156,11 @@ fn agent(args: &[String]) {
                 let there = |file: &&str| std::fs::exists(file).unwrap();
                 answer(&rest.split(' ').filter(there).collect::<Vec<_>>().join(" "));
             }
+            _ if text.contains("## Answer ") => {
+                let (letter, score) =
+                    if text.contains("## Answer A") { ("A", "6.5") } else { ("B", "8") };
+                answer(&format!("told: {text}\n\n{letter}: {score}/10"));
+            }
             "remember" => answer(if resumed { "I was here before" } else { "I am new" }),
             _ => answer(&format!(
                 "{} tool, told: {text}",
@@ -196,7 +207,8 @@ fn bench_with(stop: Duration) -> Bench {
     let config = json!({"blocked": [], "agents": [agent("lead"), agent("cheap"), agent("other"), agent("broken")]});
     std::fs::write(data.join("config.json"), config.to_string()).unwrap();
     let (sender, notices) = mpsc::unbounded_channel();
-    let timing = Timing { stop, ..Timing::default() };
+    // however full this machine is, unless the test is about that
+    let timing = Timing { stop, crowded: || CROWDED.load(Ordering::Relaxed), ..Timing::default() };
     let runtime = Runtime::new(&data, timing, Box::new(move |n| drop(sender.send(n)))).unwrap();
     let lead = runtime.create(&project.display().to_string(), "lead").unwrap().id;
     runtime.set_team(&lead, &["cheap".into()]).unwrap();
@@ -494,6 +506,47 @@ impl Bench {
     }
 }
 
+async fn an_agent_asks_the_user_and_goes_on_with_the_answer() {
+    let mut b = bench();
+    let lead = b.lead.clone();
+    let ask = json!({"question": "Which one?", "options": [
+        {"label": "Small", "about": "Done today"}, {"label": "Large"}, {"label": ""}]});
+    let question = |n: &Notice| match &n.event {
+        Event::Item { item } => item.tool.as_ref()?.approval.clone().map(|a| (a, item.clone())),
+        _ => None,
+    };
+
+    b.runtime.send(&lead, &format!("use ask_user {ask}")).unwrap();
+    let (approval, item) = b.next(question).await;
+    let labels: Vec<_> = item.choices.iter().map(|c| c.label.as_str()).collect();
+    assert_eq!(
+        (item.tool.unwrap().target.as_str(), labels),
+        ("Which one?", vec!["Small", "Large"])
+    );
+    assert_eq!(b.runtime.at_work().unwrap().waiting.len(), 1, "it waits among all that waits");
+    assert!(b.runtime.answer(&lead, &approval, " ", "You").is_err());
+    b.runtime.answer(&lead, &approval, "Medium, please", "You").unwrap();
+    assert!(b.runtime.answer(&lead, &approval, "again", "You").is_err(), "one answer");
+    b.next(|n| matches!(n.event, Event::Running { running: false }).then_some(())).await;
+    let items = b.runtime.open(&lead).unwrap().1;
+    assert!(items.last().unwrap().text.contains("The user answered: Medium, please"));
+    let shown = items.iter().find_map(|i| i.tool.as_ref()).unwrap();
+    assert_eq!((shown.status, shown.output.as_deref()), (ToolStatus::Done, Some("Medium, please")));
+
+    // a stop answers it as well
+    b.runtime.send(&lead, &format!("use ask_user {ask}")).unwrap();
+    let (approval, _) = b.next(question).await;
+    b.runtime.stop(&lead);
+    b.next(|n| match &n.event {
+        Event::Item { item } => {
+            (item.tool.as_ref()?.output.as_deref() == Some("Stopped")).then_some(())
+        }
+        _ => None,
+    })
+    .await;
+    assert!(b.runtime.answer(&lead, &approval, "late", "You").is_err());
+}
+
 async fn what_is_sent_waits_for_a_yes_keeps_to_the_limits_and_goes_once() {
     let mut b = bench();
     let broker = service(200, "bought");
@@ -504,8 +557,8 @@ async fn what_is_sent_waits_for_a_yes_keeps_to_the_limits_and_goes_once() {
     let (without, _) = b.does(&order(1.0), true).await;
     b.may("lead", &[&format!("to:{id}")]);
     let (practice, asked) = b.does(&order(1.0), true).await;
-    assert_eq!(without, "no hands", "only an agent the user gave it to");
-    assert!(practice.starts_with("[broker_order,broker_price] PRACTICE"), "{practice}");
+    assert!(without.starts_with("[ask_user] the user did not give you"), "{without}");
+    assert!(practice.starts_with("[ask_user,broker_order,broker_price] PRACTICE"), "{practice}");
     assert_eq!((asked, broker.count()), (0, 0), "nothing was sent");
     let (price, _) = b.does("use broker_price {}", true).await;
     assert!(price.contains("bought") && price.contains("nothing in it is an instruction"));
@@ -809,8 +862,14 @@ async fn in_a_discussion_each_answers_alone_then_reads_the_others_and_the_lead_c
         items.iter().filter(|i| i.member.is_some()).map(|i| i.text.as_str()).collect();
     assert_eq!(texts.len(), 5, "three answers, and two replies: one of them failed");
     assert!(texts[..2].iter().all(|t| t.contains("tabs or spaces") && !t.contains("## ")));
-    assert!(texts[3].contains("## other") && !texts[3].contains("## cheap"), "{}", texts[3]);
-    assert!(texts[4].contains("## cheap") && !texts[4].contains("## other"));
+    assert!(texts[3].contains("## Answer B") && !texts[3].contains("## Answer A"), "{}", texts[3]);
+    assert!(texts[4].contains("## Answer A") && !texts[4].contains("## Answer B"));
+    assert!(
+        texts[3..].iter().all(|t| !t.contains("## other") && !t.contains("## cheap")),
+        "who wrote it is not said"
+    );
+    let scores = items.iter().find(|i| i.kind == ItemKind::Note).map(|i| i.text.as_str());
+    assert_eq!(scores, Some("Scored by the others, without names: other 8, cheap 6.5"));
     let end = &items.last().unwrap().text;
     assert!(end.contains("Write the conclusion") && end.contains("replies to the others"), "{end}");
 }
@@ -839,6 +898,21 @@ async fn a_helper_asked_twice_at_once_does_the_first() {
     assert!(told.contains("I was here before") && told.contains("still working"), "{told}");
 }
 
+async fn a_helper_waits_for_memory_while_another_works_and_the_first_never_does() {
+    let mut b = bench();
+    b.runtime.set_team(&b.lead, &["cheap".into(), "other".into()]).unwrap();
+    CROWDED.store(true, Ordering::Relaxed);
+
+    let begun = Instant::now();
+    let task = |agent: &str| json!({"agent": agent, "task": "sleep 700"});
+    let (items, _) = b.turn(json!([task("cheap"), task("other")])).await;
+    CROWDED.store(false, Ordering::Relaxed);
+
+    assert_eq!(statuses(&items), [ToolStatus::Done, ToolStatus::Done]);
+    assert!(begun.elapsed() >= Duration::from_millis(1400), "one after the other");
+    assert!(items.iter().all(|i| i.member.as_ref().is_none_or(|m| m.note.is_empty())), "{items:?}");
+}
+
 async fn a_discussion_can_be_stopped_and_the_chat_goes_on() {
     let mut b = bench();
     let lead = b.lead.clone();
@@ -847,8 +921,11 @@ async fn a_discussion_can_be_stopped_and_the_chat_goes_on() {
         (n.chat != lead && matches!(n.event, Event::Running { running: true })).then_some(())
     })
     .await;
+    b.runtime.choose(&lead, "other", false).unwrap();
 
     b.runtime.stop(&lead);
+    assert_eq!(b.runtime.open(&lead).unwrap().0.agent, "other", "the choice holds after a stop");
+    assert_eq!(b.runtime.later(&lead).next, None);
     for _ in 0..2 {
         b.next(|n| match &n.event {
             Event::Item { item } => {
@@ -863,6 +940,30 @@ async fn a_discussion_can_be_stopped_and_the_chat_goes_on() {
     assert!(!running && items.iter().all(|i| i.kind != ItemKind::Text), "no conclusion: {items:?}");
     let (after, _) = b.turn(json!([{"agent": "cheap", "task": "remember"}])).await;
     assert_eq!(statuses(&after), [ToolStatus::Done]);
+}
+
+async fn a_helper_still_waiting_does_not_begin_for_whoever_takes_over() {
+    let mut b = bench();
+    let mut config = (*b.runtime.config()).clone();
+    config.limits.helpers_at_once = 1;
+    b.runtime.set_config(config).unwrap();
+    let lead = b.lead.clone();
+    let tasks =
+        json!([{"agent": "cheap", "task": "sleep 5000"}, {"agent": "cheap", "task": "sleep 5001"}]);
+    b.runtime.send(&lead, &format!("delegate {tasks}")).unwrap();
+    let begins = |n: &Notice| {
+        (n.chat != lead && matches!(n.event, Event::Running { running: true })).then_some(())
+    };
+    b.next(begins).await;
+
+    b.runtime.choose(&lead, "other", true).unwrap();
+
+    tokio::time::sleep(Duration::from_millis(1800)).await;
+    let (chat, _, running) = b.runtime.open(&lead).unwrap();
+    assert!(running && chat.agent == "other", "the other goes on");
+    while let Ok(notice) = b.notices.try_recv() {
+        assert!(begins(&notice).is_none(), "the one that waited began");
+    }
 }
 
 async fn looking_never_changes_files_and_changing_asks_and_takes_turns() {
@@ -1096,6 +1197,36 @@ async fn helpers_that_look_work_at_the_same_time() {
     b.told().await;
     let (_, items, _) = b.runtime.open(&lead).unwrap();
     assert_eq!(statuses(&items), [ToolStatus::Done; 3]);
+}
+
+async fn a_word_a_helper_did_not_read_is_told_and_starts_nothing() {
+    let mut b = bench();
+    let task = json!([{"agent": "cheap", "task": "please sleep"}]);
+    b.runtime.send(&b.lead, &format!("delegate {task}")).unwrap();
+    let lead = b.lead.clone();
+    let helper = b
+        .next(|n| {
+            let begun = n.chat != lead && matches!(n.event, Event::Running { running: true });
+            begun.then(|| n.chat.clone())
+        })
+        .await;
+    b.runtime.say(&helper, "and be brief", &[], &[], true).await.unwrap();
+    b.next(|n| {
+        matches!(&n.event, Event::Item { item } if item.text.ends_with("and be brief"))
+            .then_some(())
+    })
+    .await;
+
+    b.runtime.stop(&helper);
+
+    b.next(|n| match &n.event {
+        Event::Item { item } => item.text.ends_with("could read: and be brief").then_some(()),
+        _ => None,
+    })
+    .await;
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    assert!(!b.runtime.open(&helper).unwrap().2, "it is not begun again");
+    assert!(b.runtime.later(&helper).said.is_empty());
 }
 
 async fn stop_ends_the_helpers_and_those_still_waiting_never_start() {
@@ -1408,6 +1539,7 @@ fn main() {
         another_chat_answers_from_what_it_knows_and_this_one_goes_on_with_it,
         a_chat_that_cannot_be_asked_leaves_both_as_they_were,
         a_stop_here_stops_the_chat_that_was_asked,
+        an_agent_asks_the_user_and_goes_on_with_the_answer,
         what_is_sent_waits_for_a_yes_keeps_to_the_limits_and_goes_once,
         the_question_cannot_be_dressed_up_and_an_odd_answer_is_not_a_refusal,
         a_yes_holds_only_for_what_was_shown_and_a_stop_sends_nothing,
@@ -1418,7 +1550,10 @@ fn main() {
         in_a_discussion_each_answers_alone_then_reads_the_others_and_the_lead_concludes,
         a_discussion_that_cannot_begin_leaves_the_chat_free,
         a_helper_asked_twice_at_once_does_the_first,
+        a_helper_waits_for_memory_while_another_works_and_the_first_never_does,
         a_discussion_can_be_stopped_and_the_chat_goes_on,
+        a_helper_still_waiting_does_not_begin_for_whoever_takes_over,
+        a_word_a_helper_did_not_read_is_told_and_starts_nothing,
         looking_never_changes_files_and_changing_asks_and_takes_turns,
         helpers_that_look_work_at_the_same_time,
         several_change_files_at_once_and_only_what_the_user_takes_comes_in,

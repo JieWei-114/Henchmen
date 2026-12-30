@@ -1,3 +1,4 @@
+import { PageTitle } from '../ui/PageTitle';
 import { useEffect, useState } from 'react';
 import { api } from '../core/bridge';
 import { diffWords, when } from '../core/state';
@@ -182,7 +183,7 @@ export function TeachingPage({ agents, beat, run }: { agents: Agent[]; beat: num
   return (
     <div className="page">
       <header>
-        <h1>Improve</h1>
+        <PageTitle>Improve</PageTitle>
         <p>
           Change what an agent is told, and see whether it helps: the agent as it is and the one with the change do the
           same tests side by side. The model behind it stays the same. It is taken over only if it passes more, and none less often. Agents can propose changes

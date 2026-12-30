@@ -231,6 +231,21 @@ pub fn free() -> Option<(u64, u64)> {
     Some((total, total / 100 * sysctl("kern.memorystatus_level")?))
 }
 
+/// The machine has no room left for one more program: what runs would be moved out to the disk, and
+/// everything on it would crawl. A Mac that uses its memory well is at "warning" for hours, so
+/// that alone is not it.
+pub fn crowded() -> bool {
+    const CRITICAL: u64 = 4;
+    is_crowded(
+        sysctl("kern.memorystatus_vm_pressure_level").unwrap_or(0) >= CRITICAL,
+        sysctl("kern.memorystatus_level"),
+    )
+}
+
+fn is_crowded(critical: bool, free_percent: Option<u64>) -> bool {
+    critical || free_percent.is_some_and(|free| free < 12)
+}
+
 /// Refuses a model that would push the machine into swapping: everything on it would crawl.
 pub fn room_for(model: &Path) -> Result<(), String> {
     let size = size(model)?;

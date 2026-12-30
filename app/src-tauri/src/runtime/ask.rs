@@ -160,7 +160,7 @@ impl Runtime {
 
     /// The asker may be stopped, or give up: then nobody wants the answer any more.
     async fn while_wanted(
-        &self,
+        self: &Arc<Self>,
         asker: &str,
         turn: u64,
         asked: &str,

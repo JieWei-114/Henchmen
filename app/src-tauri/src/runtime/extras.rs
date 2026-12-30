@@ -314,9 +314,10 @@ impl Runtime {
                     over.remove(&id);
                     if extra.ask && !changes_nothing.contains(&name) {
                         let approval = format!("tool:{}", card.id);
-                        self.show(chat, card.item(ToolStatus::Waiting, None, Some(approval.clone())));
+                        // before it is shown: an answer may come at once
                         let (sender, answered) = oneshot::channel();
                         lock(&self.sending).insert(approval.clone(), (chat.into(), sender));
+                        self.show(chat, card.item(ToolStatus::Waiting, None, Some(approval.clone())));
                         let (runtime, chat) = (self.clone(), chat.to_owned());
                         // others go on while one waits for the user
                         asking.spawn(async move {

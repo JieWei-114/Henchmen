@@ -1,8 +1,9 @@
+import { PageTitle } from '../ui/PageTitle';
 import { useEffect, useState } from 'react';
 import { api } from '../core/bridge';
 import { every, spell, when } from '../core/state';
 import type { Agent, Chat, Connection, Offer, Saw, Team, Watch, Watched } from '../core/types';
-import { Field, Fold, NumberBox, SaveBar, Text, WordsBox } from '../ui/Fields';
+import { Field, Fold, Ideas, NumberBox, SaveBar, Text, WordsBox } from '../ui/Fields';
 import { PickFolder, PickWho } from '../ui/Pick';
 import { type Run, saved, useDraft, quietly } from '../ui/useDraft';
 
@@ -227,6 +228,12 @@ const NEW: Watch = {
   work: null,
 };
 
+const IDEAS: { name: string; about: string; watch: Partial<Watch> }[] = [
+  { name: 'News of a site or a project', about: 'A feed or a list of releases: you are told what is new.', watch: { read: { kind: 'list', at: '' } } },
+  { name: 'A number', about: 'A price, a rate, how many are left: told when it goes above, below, or moves.', watch: { read: { kind: 'number', at: '' }, when: { kind: 'moves', percent: 5 } } },
+  { name: 'A page that changes', about: 'Terms, a price list, opening hours: told when its text is not the same.', watch: { read: { kind: 'page' }, every: 1440 } },
+];
+
 function Form({ watches, all, agents, teams, connections, folders, beat, run, onSave, onOpen }: {
   watches: Watch[];
   /** The same, with how each goes. */
@@ -313,6 +320,15 @@ function Form({ watches, all, agents, teams, connections, folders, beat, run, on
       >
         Add a watch
       </button>
+      {draft.length < 3 && (
+        <Ideas
+          all={IDEAS}
+          onPick={(at) => {
+            setDraft([...draft, { ...NEW, ...IDEAS[at]!.watch }]);
+            setOpen(draft.length);
+          }}
+        />
+      )}
       <SaveBar changed={changed} onUndo={undo} onSave={() => onSave(draft)} />
     </>
   );
@@ -344,7 +360,7 @@ export function WatchPage({ agents, chats, beat, run, onOpen }: {
   return (
     <div className="page">
       <header>
-        <h1>Watch</h1>
+        <PageTitle>Watch</PageTitle>
         <p>
           Slave looks at feeds, numbers and pages by itself and keeps what is new. That uses no tokens: an agent is only
           called when something counts. The first look learns what is there already. Slave has to be open.

@@ -33,6 +33,12 @@ pub enum Input {
         text: String,
         pictures: Vec<String>,
     },
+    /// Said in the middle of its work, which goes on with it.
+    Also {
+        id: String,
+        text: String,
+        pictures: Vec<String>,
+    },
     Decide {
         approval: String,
         allow: bool,
@@ -135,11 +141,59 @@ const MOST_CORRECTIONS: usize = 2;
 const NO_WEB: &str = "You have no internet: use what is on this machine and what you know, and say \
 so when you are not sure.";
 
+/// What Slave sends. What is said in the middle of the work is laid aside until the next step.
+struct Orders {
+    from: mpsc::UnboundedReceiver<Input>,
+    also: Vec<(String, String, Vec<String>)>,
+    /// Taken while looking for more of those: the next that `recv` gives.
+    kept: Option<Input>,
+}
+
+impl Orders {
+    /// The next one while it works.
+    async fn recv(&mut self) -> Option<Input> {
+        if let Some(kept) = self.kept.take() {
+            return Some(kept);
+        }
+        loop {
+            match self.from.recv().await? {
+                Input::Also { id, text, pictures } => self.also.push((id, text, pictures)),
+                other => return Some(other),
+            }
+        }
+    }
+
+    /// The next one while it does nothing.
+    async fn idle(&mut self) -> Option<Input> {
+        match self.kept.take() {
+            Some(kept) => Some(kept),
+            None => self.from.recv().await,
+        }
+    }
+
+    /// Whether something was said meanwhile, also where nobody waited for an order.
+    fn hears(&mut self) -> bool {
+        while self.kept.is_none() {
+            match self.from.try_recv() {
+                Ok(Input::Also { id, text, pictures }) => self.also.push((id, text, pictures)),
+                Ok(other) => self.kept = Some(other),
+                Err(_) => break,
+            }
+        }
+        !self.also.is_empty()
+    }
+
+    fn said(&mut self) -> Vec<(String, String, Vec<String>)> {
+        self.hears();
+        std::mem::take(&mut self.also)
+    }
+}
+
 struct Agent {
     options: Options,
     /// What was read on the web in this turn, and the addresses it may open.
     looked: web::Looked,
-    input: mpsc::UnboundedReceiver<Input>,
+    input: Orders,
     messages: Vec<Value>,
     usage: Usage,
 }
@@ -165,18 +219,23 @@ impl Agent {
             context_window: Some(options.context),
             ..Usage::default()
         };
+        let input = Orders { from: input, also: vec![], kept: None };
         Ok(Self { options, input, messages, usage, looked: web::Looked::default() })
     }
 
     async fn serve(mut self) -> Result<(), String> {
         emit(&Step::Session("local".into()));
         emit(&Step::Usage(self.usage.clone()));
-        while let Some(order) = self.input.recv().await {
+        while let Some(order) = self.input.idle().await {
             let (text, pictures) = match order {
                 Input::Send { text, pictures } => (text, pictures),
                 Input::Pass { pass, model } => {
                     self.options.pass = pass;
                     self.options.served = model;
+                    continue;
+                }
+                Input::Also { id, .. } => {
+                    emit(&Step::Missed(id));
                     continue;
                 }
                 _ => continue,
@@ -185,6 +244,9 @@ impl Agent {
             self.messages.push(json!({ "role": "user", "content": shown(&text, &pictures) }));
             let end = self.turn().await;
             self.save()?;
+            for (id, ..) in self.input.said() {
+                emit(&Step::Missed(id));
+            }
             match end {
                 Ok(()) | Err(Halt::Stopped) => emit(&Step::TurnEnd { error: None }),
                 Err(Halt::Failed(error)) => emit(&Step::TurnEnd { error: Some(error) }),
@@ -210,6 +272,11 @@ impl Agent {
         let mut unreadable = 0;
         let (mut corrected, mut rewrite) = (0, None);
         for _ in 0..MAX_STEPS {
+            for (id, text, pictures) in self.input.said() {
+                emit(&Step::Heard(id));
+                self.looked.also(&text);
+                self.messages.push(json!({ "role": "user", "content": shown(&text, &pictures) }));
+            }
             // what the last tools brought is not in the count yet
             let used = self.usage.context_used.unwrap_or(0).max(size(&self.messages));
             if used > self.options.context * 3 / 4 {
@@ -231,6 +298,7 @@ impl Agent {
                             self.messages.push(json!({ "role": "user", "content": faults }));
                             continue;
                         }
+                        None if self.input.hears() => continue,
                         None => return Ok(()),
                     }
                 }
@@ -276,7 +344,7 @@ impl Agent {
     }
 
     /// The next interruption, while something else is going on.
-    async fn halted(input: &mut mpsc::UnboundedReceiver<Input>) -> Halt {
+    async fn halted(input: &mut Orders) -> Halt {
         loop {
             match input.recv().await {
                 None => return Halt::Closed,

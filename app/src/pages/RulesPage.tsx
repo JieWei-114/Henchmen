@@ -1,3 +1,4 @@
+import { PageTitle } from '../ui/PageTitle';
 import { Remove, SaveBar, Table } from '../ui/Fields';
 import type { Agent, Rule } from '../core/types';
 import { useDraft } from '../ui/useDraft';
@@ -27,7 +28,7 @@ export function RulesPage({ rules, agents, onSave }: Props) {
   return (
     <div className="page">
       <header>
-        <h1>Who does what</h1>
+        <PageTitle>Who does what</PageTitle>
         <p>
           For chats with helpers. Each part of the work goes to the first agent, to the next one if that fails, and
           then to the one that checks it. If it finds faults, the work goes back once.

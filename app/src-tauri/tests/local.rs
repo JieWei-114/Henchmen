@@ -213,6 +213,58 @@ async fn it_reads_by_itself_and_changes_only_what_is_allowed() {
     assert_eq!(overview.spending[0].agent, "local");
 }
 
+async fn what_is_said_while_it_works_is_read_before_the_next_step() {
+    let mut b = bench();
+    let edit = call("edit_file", json!({"path": "a.txt", "old": "two", "new": "2"}));
+    b.runtime.send(&b.chat, &edit).unwrap();
+    let asked = b
+        .next(|e| match e {
+            Event::Item { item } => item.tool.as_ref()?.approval.clone(),
+            _ => None,
+        })
+        .await;
+
+    b.runtime.say(&b.chat, "and be brief", &[], &[], true).await.unwrap();
+    b.next(|e| matches!(e, Event::Item { item } if item.text == "and be brief").then_some(()))
+        .await;
+    b.runtime.decide(&b.chat, &asked, true, false);
+    b.next(|e| matches!(e, Event::Running { running: false }).then_some(())).await;
+
+    let items = b.runtime.open(&b.chat).unwrap().1;
+    assert_eq!(said(&items), "RESULT and be brief", "after the edit, in the same work");
+    assert_eq!(b.file("a.txt"), "one\n2\n");
+    assert!(b.runtime.later(&b.chat).said.is_empty());
+}
+
+async fn what_it_did_not_read_before_a_stop_waits_and_goes_with_the_user_s_yes() {
+    let mut b = bench();
+    b.runtime.send(&b.chat, "talk forever").unwrap();
+    b.next(|e| matches!(e, Event::Delta { .. }).then_some(())).await;
+    b.runtime.say(&b.chat, "one", &[], &[], true).await.unwrap();
+    b.next(|e| matches!(e, Event::Item { item } if item.text == "one").then_some(())).await;
+    b.runtime.say(&b.chat, "two", &[], &[], false).await.unwrap();
+
+    b.runtime.stop(&b.chat);
+    b.next(|e| matches!(e, Event::Running { running: false }).then_some(())).await;
+    tokio::time::sleep(Duration::from_millis(400)).await;
+
+    let waits = b.runtime.later(&b.chat).said;
+    assert_eq!(waits.iter().map(|w| w.text.as_str()).collect::<Vec<_>>(), ["one", "two"]);
+    assert!(!b.runtime.snapshot(&b.chat).unwrap().running);
+    // sent now, each is said once and stands in the chat once; none follows by itself
+    for (n, wait) in waits.iter().enumerate() {
+        assert_eq!(b.runtime.later(&b.chat).said.len(), 2 - n);
+        b.runtime.change_said(&b.chat, &wait.id, Some(&wait.text), true).unwrap();
+        b.next(|e| matches!(e, Event::Running { running: false }).then_some(())).await;
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+    let items = b.runtime.open(&b.chat).unwrap().1;
+    let of =
+        |text: &str| items.iter().filter(|i| i.kind == ItemKind::User && i.text == text).count();
+    assert_eq!((of("one"), of("two")), (1, 1));
+    assert!(b.runtime.later(&b.chat).said.is_empty());
+}
+
 async fn a_command_the_user_allows_still_has_no_network() {
     let mut b = bench();
     // a service of this machine that nobody opened to the agent
@@ -564,6 +616,8 @@ fn main() {
     }
     run!(
         it_reads_by_itself_and_changes_only_what_is_allowed,
+        what_is_said_while_it_works_is_read_before_the_next_step,
+        what_it_did_not_read_before_a_stop_waits_and_goes_with_the_user_s_yes,
         a_command_the_user_allows_still_has_no_network,
         stop_ends_the_command_and_the_chat_goes_on,
         it_looks_things_up_and_a_quote_no_page_has_is_put_right,

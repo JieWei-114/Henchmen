@@ -21,6 +21,7 @@ The pictures show made-up data.
 | Part | What you get |
 |---|---|
 | **Chat** | Every agent in the same window, in the folder you choose. Pictures, PDF, Word, Excel and text can go along. Answers from the web carry a number after each fact, and every quote is looked up on its page. |
+| **While it works** | Say something and it reads it at its next step, or keep it for after; change it or take it back until then. An agent that is not sure asks you, with choices. Hand the work to another agent in the middle, say no and what to do instead, and let an answer you corrected teach it for next time. When a plan is used up, the next agent on your list goes on. |
 | **Rules** | Changes and commands wait for your yes. A folder can be offline: its agents get no network and no tools from outside. |
 | **Team** | Agents help each other, each with a role. Those that change files work alone in a copy of the repository; you see the change, then bring it in or leave it out. |
 | **By itself** | *Schedule* runs work at a set time. *Watch* follows feeds, numbers and pages without tokens. *Connections* reaches outside services: practice first, and when real each one waits for your yes. |

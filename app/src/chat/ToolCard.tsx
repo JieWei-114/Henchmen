@@ -1,5 +1,6 @@
 import { memo, useState } from 'react';
 import { diffLines, statusText } from '../core/state';
+import { Aside } from './Aside';
 import type { Tool } from '../core/types';
 
 interface Props {
@@ -7,22 +8,25 @@ interface Props {
   /** Each yes is for this one time only. */
   once?: boolean;
   onDecide: (approval: string, allow: boolean, remember: boolean) => void;
+  /** Words that go with a no. */
+  onSay?: (text: string) => Promise<boolean>;
 }
 
 /** What Slave does for a local model says itself what it is. It only reads: a command is never named so,
  * whatever it begins with. */
 const SAID = /^(Web|Notes|Evidence): /;
 const named: Record<string, string> = { Web: 'Search', Notes: 'Notes', Evidence: 'Evidence' };
-const verbs = { edit: 'Edit', run: 'Run', read: 'Read', send: 'Send', other: 'Use' };
+const verbs = { edit: 'Edit', run: 'Run', read: 'Read', send: 'Send', ask: 'Asked', other: 'Use' };
 
 /** Changes past this many lines open on demand, except while they wait for an answer. */
 const SHORT = 40;
 
 /** Drawn again only when its tool changes: a long chat has hundreds. */
-export const ToolCard = memo(({ tool, once, onDecide }: Props) => {
+export const ToolCard = memo(({ tool, once, onDecide, onSay }: Props) => {
   const { approval } = tool;
   const lines = tool.diff ? diffLines(tool.diff) : [];
   const [open, setOpen] = useState<boolean | null>(null);
+  const [no, setNo] = useState(false);
   const said = tool.action === 'read' ? SAID.exec(tool.target)?.[1] : undefined;
   const waiting = tool.status === 'waiting';
   const shown = open ?? (waiting || (tool.action === 'edit' && lines.length <= SHORT));
@@ -54,7 +58,21 @@ export const ToolCard = memo(({ tool, once, onDecide }: Props) => {
         </pre>
       )}
       {shown && tool.output && <pre className="output">{tool.output}</pre>}
-      {approval && (
+      {approval && no && onSay && (
+        <div className="ask">
+          <Aside
+            label="What to do instead"
+            placeholder="What should it do instead?"
+            button="Say no and tell it"
+            onClose={() => setNo(false)}
+            onSay={(text) => {
+              onDecide(approval, false, false);
+              return onSay(text);
+            }}
+          />
+        </div>
+      )}
+      {approval && !no && (
         <div className="ask">
           <button className="primary" onClick={() => onDecide(approval, true, false)}>
             {tool.action === 'send' ? 'Send it' : 'Allow'}
@@ -65,6 +83,7 @@ export const ToolCard = memo(({ tool, once, onDecide }: Props) => {
             </button>
           )}
           <button onClick={() => onDecide(approval, false, false)}>Don't allow</button>
+          {onSay && <button className="ghost" onClick={() => setNo(true)}>No, do this instead…</button>}
         </div>
       )}
     </div>

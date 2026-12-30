@@ -1,5 +1,6 @@
 //! A discussion: several agents answer the same question on their own, then read each other's
-//! answers and argue, and the chat's agent writes the conclusion. Slave leads it, not an agent, so
+//! answers and argue, and the chat's agent writes the conclusion. The answers are passed on without
+//! names, and each is scored by the others: who wrote it must not decide what it is worth. Slave leads it, not an agent, so
 //! nobody has seen another's answer before giving their own.
 //!
 //! Or the user has another of their chats asked, whose agent knows what was said there, and this
@@ -21,19 +22,22 @@ const MOST: usize = 4;
 const ALONE: &str = "Several assistants answer the user's question below, each on their own; after \
 that you will read each other's answers. Look at the project's files where they matter, but change \
 nothing. Give your position, the reasons with evidence (file and line, or how to check it), and \
-what you are not sure of, in under 4000 characters and in the user's language. Your last message \
-is all the others see.";
+what you are not sure of, in under 4000 characters and in the user's language. Do not say which \
+assistant or model you are. Your last message is all the others see.";
 
 const ARGUE: &str = "Below is what the others answered. For each: what is wrong or missing in it, \
 checked against the files or by reasoning, not by taste. Say plainly where they are right and you \
-were not; do not agree to be polite. Change nothing. End with your position now, in a few lines. \
-Under 3000 characters, in the user's language.";
+were not; do not agree to be polite. Who wrote which is kept from you: judge what is said. Change \
+nothing. Then your position now, in a few lines. Under 3000 characters, in the user's language. \
+End with one line for each answer and nothing after them: its letter and what it is worth from 0 to \
+10, for being right, for its evidence and for what it leaves out, like this:\nA: 7/10";
 
 const CONCLUDE: &str = "The record above ends with a discussion of the user's last question: each \
 assistant's own answer, then what each said about the others'. Write the conclusion for the user, \
 in their language and short: what they agree on, where they still differ and whose evidence is \
 better, and what you recommend. If a fact decides it, check that fact yourself. That they agree \
-does not make it true. Change nothing.";
+does not make it true. They read each other without names and scored each other so; a high score \
+is no proof either. Change nothing.";
 
 const ASKED: &str = "The user asks you this from another chat of theirs, where another assistant \
 works on something else. They ask you because of what was said and done in this conversation, which \
@@ -287,6 +291,7 @@ impl Runtime {
         {
             self.show(id, Item::text(uuid::Uuid::new_v4().to_string(), ItemKind::Error, e));
             self.tell(id, Event::Running { running: false });
+            self.after_turn(id, true);
         }
     }
 
@@ -378,14 +383,16 @@ impl Runtime {
             .collect();
         let mut answers = self.together(talk, &chat, first).await;
         answers.retain(|a| a.status == ToolStatus::Done);
+        let mut told = CONCLUDE.to_owned();
         if answers.len() > 1 {
             let second = answers
                 .iter()
                 .map(|own| {
                     let others: String = answers
                         .iter()
-                        .filter(|other| other.number != own.number)
-                        .map(|other| format!("\n\n## {}\n{}", other.name, other.answer))
+                        .zip('A'..)
+                        .filter(|(other, _)| other.number != own.number)
+                        .map(|(other, letter)| format!("\n\n## Answer {letter}\n{}", other.answer))
                         .collect();
                     Job {
                         agent: own.agent.clone(),
@@ -400,9 +407,18 @@ impl Runtime {
                     }
                 })
                 .collect();
-            self.together(talk, &chat, second).await;
+            let replies = self.together(talk, &chat, second).await;
+            let scores = scored(&answers, &replies);
+            if !scores.is_empty() && self.turn(&chat.id) == Some(talk) {
+                let said = format!("Scored by the others, without names: {scores}");
+                told = format!("{CONCLUDE}\n\n{said}");
+                self.show(
+                    &chat.id,
+                    Item::text(uuid::Uuid::new_v4().to_string(), ItemKind::Note, said),
+                );
+            }
         }
-        self.conclude(talk, &chat.id, CONCLUDE, !answers.is_empty());
+        self.conclude(talk, &chat.id, &told, !answers.is_empty());
     }
 
     async fn together(self: &Arc<Self>, talk: u64, chat: &Chat, jobs: Vec<Job>) -> Vec<Outcome> {
@@ -426,10 +442,55 @@ impl Runtime {
     }
 }
 
+/// What each answer got from the others on average, best first: "Codex 8.5, Claude 7".
+fn scored(answers: &[Outcome], replies: &[Outcome]) -> String {
+    let mut all: Vec<(f64, &str)> = vec![];
+    for (answer, letter) in answers.iter().zip('A'..) {
+        // nobody's word on their own answer counts
+        let others = replies.iter().filter(|r| r.number != answer.number);
+        let given: Vec<f64> = others.filter_map(|r| score(&r.answer, letter)).collect();
+        if !given.is_empty() {
+            #[allow(clippy::cast_precision_loss)]
+            all.push((given.iter().sum::<f64>() / given.len() as f64, &answer.name));
+        }
+    }
+    all.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let one = |(score, name): &(f64, &str)| {
+        let score = format!("{score:.1}");
+        format!("{name} {}", score.trim_end_matches(".0"))
+    };
+    all.iter().map(one).collect::<Vec<_>>().join(", ")
+}
+
+/// The last line like "A: 7/10", however it is dressed ("- **Answer A**: 7.5 / 10").
+fn score(text: &str, letter: char) -> Option<f64> {
+    text.lines().rev().find_map(|line| {
+        let plain: String = line.chars().filter(|c| !matches!(c, '*' | '`' | '_')).collect();
+        let plain = plain.trim_start_matches(|c: char| c.is_whitespace() || "-•#|".contains(c));
+        let rest = plain.strip_prefix("Answer ").unwrap_or(plain).strip_prefix(letter)?;
+        let rest = rest.trim_start().strip_prefix([':', '：'])?;
+        let (given, _) = rest.split_once("/10").or_else(|| rest.split_once("/ 10"))?;
+        given.trim().parse().ok().filter(|n| (0.0..=10.0).contains(n))
+    })
+}
+
 /// All that came of the nth question in a chat, from 1.
 fn asked(items: &[Item], nth: usize) -> &[Item] {
     let mut questions =
         items.iter().enumerate().filter(|(_, i)| i.kind == ItemKind::User).map(|(at, _)| at);
     let Some(from) = questions.nth(nth.saturating_sub(1)) else { return &[] };
     &items[from..questions.next().unwrap_or(items.len())]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_score_is_read_from_its_own_line_however_it_is_dressed() {
+        let text =
+            "A: it says 3/10 of the calls fail\nB is wrong.\n\n- **Answer A**: 7.5 / 10\nB：4/10";
+        assert_eq!((score(text, 'A'), score(text, 'B')), (Some(7.5), Some(4.0)));
+        assert_eq!(score("A: 70/10\nAbout: 5/10", 'A'), None);
+    }
 }

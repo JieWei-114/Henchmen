@@ -18,6 +18,16 @@ pub struct Item {
     /// The files themselves are in Conduit.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub files: Vec<ChatFile>,
+    /// The answers to pick from, when it is a question to the user.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub choices: Vec<Choice>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Choice {
+    pub label: String,
+    /// What it means for the user.
+    pub about: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -147,6 +157,8 @@ pub enum Action {
     Read,
     /// Something goes out to a connection of the user's.
     Send,
+    /// A question to the user: `target` asks, `output` is what they said.
+    Ask,
     Other,
 }
 
@@ -170,6 +182,7 @@ impl Item {
             member: None,
             pictures: vec![],
             files: vec![],
+            choices: vec![],
         }
     }
 
@@ -182,6 +195,7 @@ impl Item {
             member: None,
             pictures: vec![],
             files: vec![],
+            choices: vec![],
         }
     }
 
@@ -195,6 +209,7 @@ impl Item {
             member: Some(member),
             pictures: vec![],
             files: vec![],
+            choices: vec![],
         }
     }
 
@@ -300,6 +315,12 @@ pub enum Step {
     },
     /// What it is busy with, for as long as nothing else comes.
     Status(String),
+    /// What was said to it in the middle of its work, by its id: it has it, or it came too late.
+    Heard(String),
+    Missed(String),
+    /// The turn ended, and the program would go on by itself with what the user does not want now:
+    /// it is ended too.
+    Quit,
     TurnEnd {
         error: Option<String>,
     },

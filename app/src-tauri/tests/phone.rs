@@ -41,7 +41,11 @@ async fn bench() -> Bench {
     let config = json!({ "blocked": [], "agents": [
         { "id": "a", "name": "A", "kind": "claude_cli", "program": agent }] });
     std::fs::write(data.join("config.json"), config.to_string()).unwrap();
-    let timing = Timing { idle: Duration::from_secs(60), stop: Duration::from_millis(300) };
+    let timing = Timing {
+        idle: Duration::from_secs(60),
+        stop: Duration::from_millis(300),
+        crowded: || false,
+    };
     let runtime = Runtime::new(&data, timing, Box::new(|_| ())).unwrap();
     let project = project.display().to_string();
     let chat = runtime.create(&project, "a").unwrap();

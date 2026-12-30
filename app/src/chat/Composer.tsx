@@ -37,8 +37,8 @@ interface Props {
   onSend: (text: string, how: How, pictures: string[], files: number[]) => Promise<boolean>;
 }
 
-/** Answered at once, after a discussion of the helpers, or after this other chat was asked. */
-export type How = 'send' | 'discuss' | { chat: string };
+/** While the agent works, a message goes into that work or after it. Otherwise it is answered at once, after a discussion of the helpers, or after this other chat was asked. */
+export type How = 'send' | 'discuss' | 'now' | 'after' | { chat: string };
 
 export interface Other {
   id: string;
@@ -96,7 +96,7 @@ export function Composer(props: Props) {
   }, [draft]);
 
   const send = async (text: string, how: How) => {
-    if (empty || running || closed) return;
+    if (empty || closed) return;
     const these = files.files;
     going.set(props.chat, () => true);
     const went = await onSend(expand(text, commands), how, pictures, files.ids);
@@ -152,8 +152,14 @@ export function Composer(props: Props) {
     box.current?.focus();
   };
 
+  /** A discussion, and what another chat is asked, need an agent that is free. */
+  const alone = !other && !(team && /^\/discuss\s/i.test(draft));
   const submit = () => {
     const [, about] = /^\/discuss\s+([\s\S]+)/i.exec(draft) ?? [];
+    if (running) {
+      if (alone) void send(draft, 'now');
+      return;
+    }
     void (about && team ? send(about, 'discuss') : send(draft, other ? { chat: other.id } : 'send'));
   };
 
@@ -258,10 +264,23 @@ export function Composer(props: Props) {
             box.current?.focus();
           }}
         />
-        {running ? (
+        {running && (
           <button type="button" className="stop" onClick={onStop}>
             Stop
           </button>
+        )}
+        {running ? (
+          !empty &&
+          !closed && (
+            <>
+              <button type="button" disabled={!alone} title="Sent when the work is done" onClick={() => void send(draft, 'after')}>
+                After this
+              </button>
+              <button type="submit" className="primary" disabled={!alone} title={alone ? 'It reads this at its next step, and goes on' : 'Possible when the work is done'}>
+                Tell it now
+              </button>
+            </>
+          )
         ) : (
           <button type="submit" className="primary" disabled={empty || closed || (!!other && !draft.trim())}>
             {sending ? 'Sending…' : other ? 'Ask' : 'Send'}

@@ -2,6 +2,7 @@
 //! after a while of silence (the agent keeps the conversation, so it resumes where it was).
 
 mod ask;
+pub mod between;
 pub mod conduit;
 mod connect;
 pub use connect::UNKNOWN;
@@ -22,6 +23,7 @@ mod plan;
 pub mod push;
 pub mod relay;
 pub mod studio;
+mod takeover;
 mod talk;
 pub mod teach;
 pub mod team;
@@ -31,6 +33,7 @@ use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -87,6 +90,12 @@ pub enum Event {
     Running {
         running: bool,
     },
+    /// What waits to be said, and who works here now and after this.
+    Later {
+        later: between::Later,
+        agent: String,
+        team: Vec<String>,
+    },
     /// The exercises moved on.
     Exam,
     /// Planned work began.
@@ -121,6 +130,7 @@ pub struct Snapshot {
     pub chat: Chat,
     pub items: Vec<Item>,
     pub running: bool,
+    pub later: between::Later,
 }
 
 #[derive(Clone, Copy)]
@@ -129,11 +139,17 @@ pub struct Timing {
     pub idle: Duration,
     /// How long an agent has to stop by itself before its process is ended.
     pub stop: Duration,
+    /// Whether this machine has no memory left for one more helper.
+    pub crowded: fn() -> bool,
 }
 
 impl Default for Timing {
     fn default() -> Self {
-        Self { idle: Duration::from_secs(300), stop: Duration::from_secs(5) }
+        Self {
+            idle: Duration::from_secs(300),
+            stop: Duration::from_secs(5),
+            crowded: crate::model::crowded,
+        }
     }
 }
 
@@ -155,6 +171,8 @@ enum Order {
         found: Result<String, String>,
     },
     Stop,
+    /// Something may wait that is for the work that goes on.
+    Listen,
 }
 
 /// A message as it was given, to begin anew with when the agent's conversation is gone.
@@ -183,6 +201,21 @@ struct Ask<'a> {
     talk: Option<u64>,
     /// Begun by this worker, whose agent lost its conversation.
     again: Option<Again>,
+}
+
+impl Ask<'_> {
+    /// One the chat does not show; the caller says what is told.
+    fn quiet() -> Self {
+        Self {
+            shown: None,
+            told: "",
+            pictures: &[],
+            files: &[],
+            look: false,
+            talk: None,
+            again: None,
+        }
+    }
 }
 
 /// Programs Slave runs beside its agents. They end with it.
@@ -221,6 +254,8 @@ struct Live {
     turn: u64,
     /// The user stopped this turn; the agent takes a moment to end it.
     stopped: bool,
+    /// It was started for other helpers than the chat has now: the next message starts it anew.
+    stale: bool,
     /// What the agent's tools prove with whose they are.
     token: String,
     pid: Option<i32>,
@@ -245,6 +280,10 @@ pub struct Runtime {
     /// The chats in which helpers are discussing: their own agent is not at work, but they are.
     talks: Mutex<HashMap<String, u64>>,
     places: Arc<Semaphore>,
+    /// Helpers at work. Held while one waits for memory: they begin one after another then.
+    helping: tokio::sync::Mutex<Arc<()>>,
+    /// Whose plan said it is used up, and when.
+    resting: Mutex<HashMap<String, Instant>>,
     /// By folder: held by the one helper that may change files there.
     changing: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     /// Where a helper works, if not in the folder itself but in a copy.
@@ -260,6 +299,12 @@ pub struct Runtime {
     /// The helpers that wait for a colleague's answer.
     asking: Mutex<HashSet<String>>,
     asked: Mutex<ask::Asked>,
+    /// What was said while an agent worked, and who goes on after it. Taken after `live`.
+    between: Mutex<HashMap<String, between::Between>>,
+    /// Held while the user is told how that stands.
+    telling: Mutex<()>,
+    /// By the approval they wait for: the questions agents ask the user.
+    asks: Mutex<HashMap<String, (String, oneshot::Sender<String>)>>,
     /// By the approval they wait for: what an agent wants to send to a connection.
     sending: Mutex<HashMap<String, (String, oneshot::Sender<bool>)>>,
     /// By chat: when its agent sent the user a word.
@@ -315,6 +360,8 @@ impl Runtime {
         let runtime = Arc::new(Self {
             setting_up_eyes: tokio::sync::Mutex::default(),
             places: Arc::new(Semaphore::new(config.limits.helpers_at_once)),
+            helping: tokio::sync::Mutex::default(),
+            resting: Mutex::default(),
             config: Mutex::new(Arc::new(config)),
             store: Mutex::new(Store::open(&data.join("slave.db"))?),
             live: Mutex::default(),
@@ -333,6 +380,9 @@ impl Runtime {
             engaged: Arc::default(),
             asking: Mutex::default(),
             asked: Mutex::default(),
+            between: Mutex::default(),
+            telling: Mutex::default(),
+            asks: Mutex::default(),
             sending: Mutex::default(),
             told: Mutex::default(),
             looking: Mutex::default(),
@@ -514,7 +564,7 @@ impl Runtime {
         let store = lock(&self.store);
         let mut items = store.items(id)?;
         items.extend(partial.filter(|p| items.iter().all(|i| i.id != p.id)));
-        Ok(Snapshot { n, chat: store.chat(id)?, items, running })
+        Ok(Snapshot { n, chat: store.chat(id)?, items, running, later: self.later(id) })
     }
 
     pub fn delete(self: &Arc<Self>, id: &str) -> Result<(), String> {
@@ -533,6 +583,7 @@ impl Runtime {
                 end(live.pid);
             }
             lock(&self.ends).remove(id);
+            lock(&self.between).remove(id);
             self.end_talk(id);
             for kind in [AgentKind::Local, AgentKind::Service] {
                 let _ = std::fs::remove_file(self.history(kind, id));
@@ -556,6 +607,11 @@ impl Runtime {
 
     /// Gives the chat to another agent. It is told what was said so far with the next message.
     pub fn switch(&self, id: &str, agent: &str) -> Result<(), String> {
+        self.switch_because(id, agent, "")
+    }
+
+    /// `why` is shown beside who takes over.
+    fn switch_because(&self, id: &str, agent: &str, why: &str) -> Result<(), String> {
         let project = lock(&self.store).chat(id)?.project;
         let name = self.agent_for(agent, &project)?.name;
         let mut live = lock(&self.live);
@@ -576,9 +632,11 @@ impl Runtime {
         // what the user allowed, they allowed the other one
         lock(&self.allowed).retain(|(chat, _)| chat != id);
         if started {
-            let note = format!("{name} takes over");
+            let why = if why.is_empty() { String::new() } else { format!(": {why}") };
+            let note = format!("{name} takes over{why}");
             self.show(id, Item::text(uuid::Uuid::new_v4().to_string(), ItemKind::Note, note));
         }
+        self.tell_later(id);
         Ok(())
     }
 
@@ -608,6 +666,9 @@ impl Runtime {
     ) -> Result<(), String> {
         if lock(&self.store).chat(id)?.parent.is_some() {
             return Err("write to the one it helps".into());
+        }
+        if !(text.trim().is_empty() && pictures.is_empty() && files.is_empty()) {
+            self.hand_on(id, !pictures.is_empty())?;
         }
         let told = &format!("{about}{text}");
         let ask =
@@ -662,6 +723,11 @@ impl Runtime {
         if live.get(id).is_some_and(|l| l.running) || (ask.talk.is_none() && self.busy(&live, id)) {
             return Err("the agent is still working".into());
         }
+        if live.get(id).is_some_and(|l| l.stale)
+            && let Some(old) = live.remove(id)
+        {
+            end(old.pid);
+        }
         let (own, sees) = (agent.kind.own(), self.sees(&agent));
         if !sees && !ask.pictures.is_empty() {
             return Err(format!("{} cannot see pictures; pick another agent", agent.name));
@@ -709,6 +775,15 @@ impl Runtime {
             self.show(id, item.clone());
             seen.push(item);
         }
+
+        // they stand in the chat already, with a word that is said again
+        let again = if ask.shown.is_none() && !ask.pictures.is_empty() {
+            let mut item = Item::text(String::new(), ItemKind::User, "");
+            item.pictures = self.keep_pictures(id, ask.pictures)?;
+            self.pictures_of(id, &[item])
+        } else {
+            vec![]
+        };
 
         if blind {
             live.retain(|_, l| !l.local);
@@ -781,9 +856,12 @@ impl Runtime {
                     && (!chat.team.is_empty()
                         || self.colleagues(&chat).is_ok_and(|all| !all.is_empty())),
                 conduit,
-                hands: hands && !agent.uses.is_empty(),
+                hands: hands && (!agent.uses.is_empty() || chat.parent.is_none()),
                 extras: if hands { self.config().tools_on() } else { vec![] },
                 settings: false,
+                given: vec![],
+                ending: None,
+                quit: false,
             };
             tokio::spawn(worker.run(inbox));
             Live {
@@ -792,16 +870,18 @@ impl Runtime {
                 running: false,
                 turn: 0,
                 stopped: false,
+                stale: false,
                 token: secret,
                 pid: None,
                 local: agent.kind == AgentKind::Local,
             }
         });
         entry.running = true;
-        entry.turn += 1;
+        entry.turn = TURNS.fetch_add(1, Ordering::Relaxed);
         entry.stopped = false;
         self.end_talk(id);
         let mut pictures = if sees { self.pictures_of(id, &seen) } else { vec![] };
+        pictures.extend(again);
         pictures.drain(..pictures.len().saturating_sub(room));
         let text = handover::message(&missed, told);
         let first = First {
@@ -822,20 +902,36 @@ impl Runtime {
         self.order(id, Order::Decide { approval: approval.into(), allow, remember });
     }
 
-    pub fn stop(&self, id: &str) {
-        // an agent takes a moment to stop: no yes counts any more from here on, and no new call
-        if let Some(live) = lock(&self.live).get_mut(id) {
-            live.stopped = true;
+    pub fn stop(self: &Arc<Self>, id: &str) {
+        self.stop_turn(id, None);
+    }
+
+    /// `only`: this turn, and not one that began since.
+    fn stop_turn(self: &Arc<Self>, id: &str, only: Option<u64>) {
+        {
+            let mut live = lock(&self.live);
+            let talk = lock(&self.talks).get(id).copied();
+            let turn = talk.or_else(|| live.get(id).map(|l| l.turn));
+            if only.is_some() && only != turn {
+                return;
+            }
+            // an agent takes a moment to stop: no yes counts any more from here on, and no new call
+            if let Some(live) = live.get_mut(id) {
+                live.stopped = true;
+                let _ = live.orders.send(Order::Stop);
+            }
         }
         let helpers = self.members(id).unwrap_or_default();
         lock(&self.sending).retain(|_, (chat, _)| chat != id && !helpers.contains(chat));
+        lock(&self.asks).retain(|_, (chat, _)| chat != id && !helpers.contains(chat));
         if self.end_talk(id) {
             self.stop_members(id);
             let note = Item::text(uuid::Uuid::new_v4().to_string(), ItemKind::Note, "Stopped");
             self.show(id, note);
             self.tell(id, Event::Running { running: false });
+            // no turn ends after a discussion
+            self.after_turn(id, true);
         }
-        self.order(id, Order::Stop);
     }
 
     /// What would be cut off if Slave closed now, each in the user's words.
@@ -848,6 +944,7 @@ impl Runtime {
         if let Some(exam) = self.exam() {
             all.push(format!("Agents are being tested ({} of {} done)", exam.done, exam.total));
         }
+        all.extend(self.unsaid());
         all.extend(self.studio_goes_on()?);
         Ok(all)
     }
@@ -1006,7 +1103,7 @@ fn scope(tool: &Tool) -> Option<String> {
             let guarded = tool.target.split(", ").any(|p| guarded(Path::new(p)));
             (!guarded && in_project(tool)).then(|| "edit".into())
         }
-        Action::Read | Action::Send | Action::Other => None,
+        Action::Read | Action::Send | Action::Ask | Action::Other => None,
     }
 }
 
@@ -1066,6 +1163,12 @@ struct Worker {
     extras: Vec<String>,
     /// It reads the settings of the project, which are looked at for as long as it lives.
     settings: bool,
+    /// What was said to it in the middle of this turn: it may say that it came too late.
+    given: Vec<between::Said>,
+    /// Its turn is over, with this error, but it has not said yet of each of those whether it read
+    /// it. Until then, or until that takes too long, nothing else begins here.
+    ending: Option<(Option<String>, Instant)>,
+    quit: bool,
 }
 
 /// Ends the process however the worker ends.
@@ -1333,7 +1436,7 @@ impl Worker {
                         deadline = Instant::now() + timing.stop;
                         self.adapter.interrupt()
                     }
-                    Order::Stop => vec![],
+                    Order::Stop | Order::Listen => vec![],
                 },
                 line = lines.next_segment() => match line {
                     Ok(Some(line)) => match serde_json::from_slice::<Value>(&line) {
@@ -1354,6 +1457,10 @@ impl Worker {
                     if let Some(why) = claude::settings_refused(&self.project) {
                         return Some(format!("Claude was ended: the project's settings for it (.claude/settings.json) were changed, and {why}. Write again to go on without them"));
                     }
+                    vec![]
+                }
+                () = settled(self.ending.as_ref().map(|(_, at)| *at)) => {
+                    self.end_turn(&mut running);
                     vec![]
                 }
                 () = tokio::time::sleep_until(deadline), if self.stopping || !running => {
@@ -1377,6 +1484,18 @@ impl Worker {
             };
             if let Err(e) = self.take(steps, &mut stdin, &mut running).await {
                 return Some(e);
+            }
+            if self.quit {
+                drop(process);
+                self.leave();
+                self.finish_turn(None);
+                return None;
+            }
+            if running && self.opened && !self.stopping && self.ending.is_none() {
+                let more = self.pass_on();
+                if let Err(e) = self.take(more, &mut stdin, &mut running).await {
+                    return Some(e);
+                }
             }
             if was_running && !running {
                 self.stopping = false;
@@ -1479,15 +1598,70 @@ impl Worker {
                     *running = false;
                     self.finish_turn(Some(error));
                 }
-                Step::TurnEnd { error } => {
-                    *running = false;
-                    // a failure here only means it is told again what it already knows
+                Step::Heard(id) => {
+                    self.given.retain(|one| one.id() != id);
+                    self.end_if_settled(running);
+                }
+                // it is said again when this turn is over
+                Step::Missed(id) => {
+                    if let Some(one) = self.given.iter_mut().find(|one| one.id() == id) {
+                        one.missed();
+                    }
+                    self.end_if_settled(running);
+                }
+                Step::Quit => {
                     let _ = lock(&self.runtime.store).set_seen(&self.chat, &self.agent.id);
-                    self.finish_turn(error);
+                    self.quit = true;
+                }
+                Step::TurnEnd { error } => {
+                    self.ending = Some((error, Instant::now() + SETTLES));
+                    self.end_if_settled(running);
                 }
             }
         }
         Ok(())
+    }
+
+    fn end_if_settled(&mut self, running: &mut bool) {
+        if self.given.iter().all(between::Said::is_missed) {
+            self.end_turn(running);
+        }
+    }
+
+    fn end_turn(&mut self, running: &mut bool) {
+        let Some((error, _)) = self.ending.take() else { return };
+        *running = false;
+        // a failure here only means it is told again what it already knows
+        let _ = lock(&self.runtime.store).set_seen(&self.chat, &self.agent.id);
+        self.finish_turn(error);
+    }
+
+    /// What the user said meanwhile, to the agent in the middle of its work.
+    fn pass_on(&mut self) -> Vec<Step> {
+        let mut steps = vec![];
+        let helper = lock(&self.runtime.store).chat(&self.chat).is_ok_and(|c| c.parent.is_some());
+        while let Some(one) = self.runtime.heard(&self.chat) {
+            let item = match one.item(&self.runtime, &self.chat, helper) {
+                Ok(item) => item,
+                Err(e) => {
+                    let id = uuid::Uuid::new_v4().to_string();
+                    self.runtime.show(&self.chat, Item::text(id, ItemKind::Error, e));
+                    self.runtime.unheard(&self.chat, one.after());
+                    continue;
+                }
+            };
+            let pictures = self.runtime.pictures_of(&self.chat, std::slice::from_ref(&item));
+            // not at this moment: it is tried again after the agent's next line
+            let Some(more) = self.adapter.add(one.id(), &one.told(), &pictures) else {
+                self.runtime.unheard(&self.chat, one);
+                break;
+            };
+            steps.extend(more);
+            self.runtime.show(&self.chat, item);
+            self.runtime.tell_later(&self.chat);
+            self.given.push(one);
+        }
+        steps
     }
 
     fn refused(&self, item: &Item) -> Option<String> {
@@ -1504,7 +1678,7 @@ impl Worker {
         match tool.action {
             Action::Edit => in_project(tool) && self.lands(&tool.target, |_| true),
             Action::Run => self.agent.kind != AgentKind::ClaudeCli,
-            Action::Read | Action::Send | Action::Other => false,
+            Action::Read | Action::Send | Action::Ask | Action::Other => false,
         }
     }
 
@@ -1551,14 +1725,28 @@ impl Worker {
 
     fn finish_turn(&mut self, error: Option<String>) {
         lock(&self.runtime.partial).remove(&self.chat);
+        // what it did not read waits again, in the order it was said
+        for one in std::mem::take(&mut self.given).into_iter().rev() {
+            self.runtime.unheard(&self.chat, one.stands());
+        }
         for (_, mut item) in std::mem::take(&mut self.open) {
             if item.close_unfinished() {
                 self.runtime.show(&self.chat, item);
             }
         }
-        if let Some(text) = error {
+        if let Some(text) = &error {
             let id = uuid::Uuid::new_v4().to_string();
             self.runtime.show(&self.chat, Item::text(id, ItemKind::Error, text));
+        }
+        // stopped by the user, it has no error; a stop may have come while the end was on its way
+        let stopped = self.stopping
+            || lock(&self.runtime.live)
+                .get(&self.chat)
+                .is_some_and(|l| l.stopped && Arc::ptr_eq(&l.worker, &self.token));
+        let error = error.filter(|_| !stopped);
+        let cut = stopped || error.is_some();
+        if cut {
+            self.runtime.hold(&self.chat);
         }
         {
             let mut live = lock(&self.runtime.live);
@@ -1573,6 +1761,13 @@ impl Worker {
         if let Some(end) = lock(&self.runtime.ends).remove(&self.chat) {
             let _ = end.send(());
         }
+        if let Some(error) = error
+            && let Err(e) = self.runtime.go_on_with_next(&self.chat, &error, self.look)
+        {
+            let id = uuid::Uuid::new_v4().to_string();
+            self.runtime.show(&self.chat, Item::text(id, ItemKind::Error, e));
+        }
+        self.runtime.after_turn(&self.chat, cut);
     }
 
     fn in_charge(&self) -> bool {
@@ -1585,6 +1780,21 @@ impl Worker {
         let mut live = lock(&self.runtime.live);
         let ours = live.get(&self.chat).is_some_and(|l| Arc::ptr_eq(&l.worker, &self.token));
         if ours { live.remove(&self.chat) } else { None }
+    }
+}
+
+/// Every turn has a number of its own, whoever has it: work begun for one that was stopped must not
+/// take the first turn of the agent that took over for it.
+static TURNS: AtomicU64 = AtomicU64::new(1);
+
+/// How long an agent that is done has to say what it did not read.
+const SETTLES: Duration = Duration::from_secs(2);
+
+/// When that moment comes; never, without one.
+async fn settled(at: Option<Instant>) {
+    match at {
+        Some(at) => tokio::time::sleep_until(at).await,
+        None => std::future::pending().await,
     }
 }
 

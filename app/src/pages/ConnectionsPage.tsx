@@ -1,3 +1,4 @@
+import { PageTitle } from '../ui/PageTitle';
 import { useEffect, useState } from 'react';
 import { api } from '../core/bridge';
 import { when } from '../core/state';
@@ -309,7 +310,7 @@ export function ConnectionsPage({ beat, run, onOpen }: { beat: number; run: Run;
   return (
     <div className="page">
       <header>
-        <h1>Connections</h1>
+        <PageTitle>Connections</PageTitle>
         <p>
           Services outside that agents may use: a broker, a shop, a server of yours. You say what can be asked and how far
           it may go; Slave keeps to that whatever an agent wants. Give one to an agent under Team, Agents.

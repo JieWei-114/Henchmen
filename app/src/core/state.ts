@@ -1,4 +1,4 @@
-import type { Access, Attempt, Chat, Command, Item, Notice, Spent, ToolStatus, Usage } from './types';
+import type { Access, Attempt, Chat, Command, Item, Later, Notice, Spent, ToolStatus, Usage } from './types';
 
 export interface Thread {
   /** Which turn it starts with, when the earlier ones are not known. */
@@ -21,6 +21,8 @@ export interface View extends Thread {
   access: Access;
   /** The helpers whose steps are known, by their chat. */
   members: Record<string, Thread>;
+  /** What was said and chosen meanwhile. */
+  later?: Later;
 }
 
 function step<T extends Thread>(thread: T, notice: Notice): T {
@@ -30,6 +32,7 @@ function step<T extends Thread>(thread: T, notice: Notice): T {
       return { ...thread, running: notice.running, status: undefined };
     case 'status':
       return { ...thread, status: notice.text };
+    case 'later':
     case 'usage':
     case 'spent':
     case 'exam':
@@ -70,6 +73,7 @@ export function apply(view: View, notice: Notice): View {
   if (has(view, notice)) return view;
   if (notice.type === 'usage') return { ...view, chat: { ...view.chat, usage: notice.usage } };
   if (notice.type === 'spent') return { ...view, chat: { ...view.chat, spent: notice.spent } };
+  if (notice.type === 'later') return { ...view, later: notice.later, chat: { ...view.chat, agent: notice.agent, team: notice.team } };
   const next = step(view, notice);
   // a helper is announced before its first step, so nothing of it is missed
   const added = notice.type === 'item' ? notice.item.member : undefined;
@@ -192,7 +196,7 @@ export const sum = (rows: { spent: Spent }[]) =>
 /** Steps that only looked or ran, and ended well, one after another: they are shown as one line. */
 export function grouped(items: Item[]): (Item | Item[])[] {
   // whether an answer's evidence holds is for the user to see
-  const quiet = ({ tool }: Item) => tool?.status === 'done' && tool.action !== 'edit' && tool.action !== 'send' && !tool.target.startsWith('Evidence: ');
+  const quiet = ({ tool }: Item) => tool?.status === 'done' && tool.action !== 'edit' && tool.action !== 'send' && tool.action !== 'ask' && !tool.target.startsWith('Evidence: ');
   const rows: (Item | Item[])[] = [];
   for (let from = 0; from < items.length; ) {
     let to = from;

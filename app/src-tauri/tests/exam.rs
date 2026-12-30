@@ -292,6 +292,8 @@ async fn slaves_own_exercises_tell_right_from_wrong() {
 async fn planned_work_begins_once_in_a_chat_of_its_own_and_waits_before_it_changes_anything() {
     let mut b = bench();
     let plan = |name: &str, agent: &str| Plan {
+        date: String::new(),
+        remind: false,
         id: String::new(),
         name: name.into(),
         agent: agent.into(),

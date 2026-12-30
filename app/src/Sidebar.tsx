@@ -35,23 +35,27 @@ interface Group {
   title?: string;
   /** Its picture, drawn on 16 by 16. */
   icon: string;
+  tone: string;
 }
 /** What the work is done with: a line each, at the foot of the sidebar. Pages that share one have tabs. */
 const WORK: Group[] = [
   {
     name: 'Team',
+    tone: 'purple',
     pages: ['agents', 'teams', 'rules', 'exercises', 'teaching'],
     title: 'Who your agents are, what they are told, and how they work together',
     icon: 'M6 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM1.5 13.5c0-2.5 2-4 4.5-4s4.5 1.5 4.5 4M10.5 2.8a2.3 2.3 0 0 1 0 4.4M12.2 9.9c1.4.6 2.3 1.9 2.3 3.6',
   },
   {
     name: 'Automation',
+    tone: 'orange',
     pages: ['schedule', 'watch', 'connections'],
     title: 'What happens by itself, and services outside',
     icon: 'M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12ZM8 4.8V8l2.2 1.6',
   },
   {
     name: 'Models',
+    tone: 'cyan',
     pages: ['models', 'examples', 'train', 'exams', 'inside'],
     title: 'Make a model of your own on this Mac: train it, and compare it',
     icon: 'M8 2 14 5 8 8 2 5ZM2 8l6 3 6-3M2 11l6 3 6-3',
@@ -59,22 +63,26 @@ const WORK: Group[] = [
 ];
 /** What is looked at now and then: side by side in the last row. */
 const MORE: Group[] = [
-  { name: 'Activity', pages: ['activity'], title: 'What the agents did', icon: 'M1.5 8.5h3l2-5 3 9 2-4h3' },
-  { name: 'Usage', pages: ['usage'], title: 'What each plan and model used', icon: 'M3 13.5v-4M8 13.5v-11M13 13.5V6' },
+  { name: 'Activity', tone: 'blue', pages: ['activity'], title: 'What the agents did', icon: 'M1.5 8.5h3l2-5 3 9 2-4h3' },
+  { name: 'Usage', tone: 'green', pages: ['usage'], title: 'What each plan and model used', icon: 'M3 13.5v-4M8 13.5v-11M13 13.5V6' },
   {
     name: 'Settings',
+    tone: 'grey',
     pages: ['settings', 'folders', 'resources', 'tools', 'conduit', 'voice', 'phone'],
     title: '⌘ ,',
     icon: 'M1.5 4.5h7M12.5 4.5h2M10.5 6.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM1.5 11.5h2M7.5 11.5h7M5.5 13.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z',
   },
   {
     name: 'Guide',
+    tone: 'accent',
     pages: ['guide'],
     title: 'How to use it, and shortcuts (⌘ /)',
     icon: 'M8 4.2C6.5 3 4.5 2.7 2 2.8v9.7c2.5-.1 4.5.2 6 1.3 1.5-1.1 3.5-1.4 6-1.3V2.8c-2.5-.1-4.5.2-6 1.4ZM8 4.2v9.6',
   },
 ];
 const GROUPS = [...WORK, ...MORE];
+export const groupOf = (page: string) => GROUPS.find((g) => g.pages.some((id) => id === page)) ?? null;
+const TONES = ['orange', 'cyan', 'purple', 'blue', 'pink', 'green'];
 export type Page = 'chat' | keyof typeof PAGES;
 
 interface Props {
@@ -107,11 +115,11 @@ export const SideIcon = () => (
 function PageButtons({ className, groups, page, onPage }: { className: string; groups: Group[]; page: Page; onPage: (page: Page) => void }) {
   return (
     <div className={`pages ${className}`}>
-      {groups.map(({ name, pages, title, icon }) => {
+      {groups.map(({ name, pages, title, icon, tone }) => {
         const on = pages.some((id) => id === page);
         return (
           <button key={name} title={title} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined} onClick={() => onPage(pages[0]!)}>
-            <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" data-tone={tone} aria-hidden>
               <path d={icon} />
             </svg>
             {name}
@@ -123,7 +131,7 @@ function PageButtons({ className, groups, page, onPage }: { className: string; g
 }
 
 export function GroupTabs({ page, onPage }: { page: Page; onPage: (page: Page) => void }) {
-  const group = GROUPS.find((g) => g.pages.some((id) => id === page));
+  const group = groupOf(page);
   if (!group || group.pages.length < 2) return null;
   return (
     <nav className="setup" aria-label={group.name}>
@@ -160,6 +168,8 @@ export function Sidebar(props: Props) {
     };
   }, [words, searching, onError]);
 
+  /** One colour for each agent, the same in every chat. */
+  const toneOf = (id: string) => TONES[agents.findIndex((a) => a.id === id) % TONES.length] ?? 'grey';
   const projects = [...new Set(chats.map((c) => c.project))];
   const name = (id: string) => agents.find((a) => a.id === id)?.name ?? (agents.length ? id : '');
 
@@ -214,6 +224,9 @@ export function Sidebar(props: Props) {
               .map((c) => (
                 <div key={c.id} className={`chat${c.id === current && page === 'chat' ? ' on' : ''}`}>
                   <button className="open" onClick={() => onOpen(c.id)}>
+                    <span className="tile" data-tone={toneOf(c.agent)} aria-hidden>
+                      {name(c.agent).slice(0, 1).toUpperCase()}
+                    </span>
                     <span className="title">{c.title || 'New chat'}</span>
                     <span className="sub">
                       {waiting.has(c.id) ? (

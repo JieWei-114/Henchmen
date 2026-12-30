@@ -1,3 +1,4 @@
+import { PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 import { api } from '../core/bridge';
 import { when } from '../core/state';
@@ -139,7 +140,7 @@ export function ExamsPage({ beat, run }: { beat: number; run: Run }) {
   return (
     <div className="page">
       <header>
-        <h1>Compare</h1>
+        <PageTitle>Compare</PageTitle>
         <p>
           The same questions to several models. A right answer is one point, a wrong one takes one away, and &quot;I don&apos;t know&quot; is
           none: so guessing does not pay.

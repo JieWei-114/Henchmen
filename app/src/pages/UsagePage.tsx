@@ -1,3 +1,4 @@
+import { PageTitle } from '../ui/PageTitle';
 import { useEffect, useState } from 'react';
 import { api } from '../core/bridge';
 import { sum, tokens, usedNow } from '../core/state';
@@ -37,7 +38,7 @@ export function UsagePage({ agents, run, beat }: { agents: Agent[]; run: Run; be
   return (
     <div className="page">
       <header>
-        <h1>Usage</h1>
+        <PageTitle>Usage</PageTitle>
         <p>How much of each plan is used, as its agent last said.</p>
       </header>
       {Object.entries(usage.problems).map(([plan, why]) => (
@@ -45,33 +46,35 @@ export function UsagePage({ agents, run, beat }: { agents: Agent[]; run: Run; be
           {plan} could not be asked: {why}
         </p>
       ))}
-      {plans.map((plan) => (
-        <section key={plan.name} className="card">
-          <h2>
-            {plan.name} <small>heard {new Date(plan.at).toLocaleString()}</small>
-          </h2>
-          {plan.limits.map((l) => {
-            const over = l.resets_at !== null && l.resets_at * 1000 < Date.now();
-            const percent = usedNow(l, Date.now());
-            return (
-              <div key={l.label} className="limit">
-                <span>{l.label}</span>
-                <meter min={0} max={100} high={80} optimum={0} value={percent} aria-label={`${plan.name} ${l.label}`} />
-                <b>{percent}%</b>
-                <small>
-                  {over
-                    ? 'has started again since'
-                    : l.resets_at && `starts again ${new Date(l.resets_at * 1000).toLocaleString()}`}
-                </small>
-              </div>
-            );
-          })}
+      <div className="two">
+        {plans.map((plan) => (
+          <section key={plan.name} className="card">
+            <h2>
+              {plan.name} <small>heard {new Date(plan.at).toLocaleString()}</small>
+            </h2>
+            {plan.limits.map((l) => {
+              const over = l.resets_at !== null && l.resets_at * 1000 < Date.now();
+              const percent = usedNow(l, Date.now());
+              return (
+                <div key={l.label} className="limit">
+                  <span>{l.label}</span>
+                  <meter min={0} max={100} high={80} optimum={0} value={percent} aria-label={`${plan.name} ${l.label}`} />
+                  <b>{percent}%</b>
+                  <small>
+                    {over
+                      ? 'has started again since'
+                      : l.resets_at && `starts again ${new Date(l.resets_at * 1000).toLocaleString()}`}
+                  </small>
+                </div>
+              );
+            })}
+          </section>
+        ))}
+        <section className="card">
+          <h2>On this machine</h2>
+          <LocalUse agents={agents} usage={usage} />
         </section>
-      ))}
-      <section className="card">
-        <h2>On this machine</h2>
-        <LocalUse agents={agents} usage={usage} />
-      </section>
+      </div>
       <section className="card">
         <h2>
           Tokens

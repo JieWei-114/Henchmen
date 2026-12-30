@@ -112,6 +112,9 @@ pub struct Claude {
     /// What the answer being streamed has cost in written tokens so far.
     written: u64,
     interrupted: bool,
+    /// Said in the middle of its work, and not read yet. Claude reads it between two steps, or begins
+    /// another turn with it by itself.
+    unheard: HashSet<String>,
     /// Nobody answers; see `adapter`.
     exam: bool,
     /// The project's settings were looked at, and may be read.
@@ -142,6 +145,7 @@ impl Claude {
             usage: Usage::default(),
             written: 0,
             interrupted: false,
+            unheard: HashSet::new(),
             settings: false,
             instructions: String::new(),
         }
@@ -325,7 +329,8 @@ impl Claude {
         self.tools.clear();
         self.streamed.clear();
         let failed = line["is_error"].as_bool().unwrap_or(false) || line["subtype"] != "success";
-        let error = (failed && !std::mem::take(&mut self.interrupted)).then(|| {
+        let interrupted = std::mem::take(&mut self.interrupted);
+        let error = (failed && !interrupted).then(|| {
             let errors: Vec<_> =
                 line["errors"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
             match (str_at(line, "/result"), errors.is_empty()) {
@@ -334,9 +339,38 @@ impl Claude {
                 (text, _) => text.into(),
             }
         });
-        self.interrupted = false;
-        vec![Step::Usage(self.usage.clone()), Step::TurnEnd { error }]
+        let usage = Step::Usage(self.usage.clone());
+        if self.unheard.is_empty() {
+            return vec![usage, Step::TurnEnd { error }];
+        }
+        if interrupted {
+            return vec![usage, Step::Quit];
+        }
+        // it goes on with what it has not read
+        let error = error.map(|text| {
+            let id = uuid::Uuid::new_v4().to_string();
+            Step::Item(Item::text(id, ItemKind::Error, text))
+        });
+        std::iter::once(usage).chain(error).collect()
     }
+}
+
+fn message(text: &str, pictures: &[Picture]) -> Value {
+    let mut content: Vec<_> = pictures
+        .iter()
+        .map(|p| {
+            json!({ "type": "image", "source":
+                { "type": "base64", "media_type": p.kind, "data": p.data } })
+        })
+        .collect();
+    let content = if content.is_empty() {
+        json!(text)
+    } else {
+        // an empty text is refused
+        content.extend((!text.is_empty()).then(|| json!({ "type": "text", "text": text })));
+        json!(content)
+    };
+    json!({ "type": "user", "message": { "role": "user", "content": content } })
 }
 
 impl Adapter for Claude {
@@ -371,6 +405,8 @@ impl Adapter for Claude {
             "--output-format=stream-json",
             "--verbose",
             "--include-partial-messages",
+            // it says when it has read what was said in the middle of its work
+            "--replay-user-messages",
             "--permission-prompt-tool=stdio",
             "--permission-mode=manual",
             "--strict-mcp-config",
@@ -406,23 +442,15 @@ impl Adapter for Claude {
 
     fn send(&mut self, text: &str, pictures: &[Picture]) -> Vec<Step> {
         self.interrupted = false;
-        let mut content: Vec<_> = pictures
-            .iter()
-            .map(|p| {
-                json!({ "type": "image", "source":
-                    { "type": "base64", "media_type": p.kind, "data": p.data } })
-            })
-            .collect();
-        let content = if content.is_empty() {
-            json!(text)
-        } else {
-            // an empty text is refused
-            content.extend((!text.is_empty()).then(|| json!({ "type": "text", "text": text })));
-            json!(content)
-        };
-        vec![Step::Write(json!({
-            "type": "user", "message": { "role": "user", "content": content }
-        }))]
+        self.unheard.clear();
+        vec![Step::Write(message(text, pictures))]
+    }
+
+    fn add(&mut self, id: &str, text: &str, pictures: &[Picture]) -> Option<Vec<Step>> {
+        let mut message = message(text, pictures);
+        message["uuid"] = json!(id);
+        self.unheard.insert(id.into());
+        Some(vec![Step::Write(message)])
     }
 
     fn receive(&mut self, line: &Value) -> Vec<Step> {
@@ -433,6 +461,10 @@ impl Adapter for Claude {
             // a subagent's own words are not part of the answer
             "stream_event" if line["parent_tool_use_id"].is_null() => self.stream(&line["event"]),
             "assistant" => self.assistant(line),
+            "user" if line["isReplay"] == true => {
+                let said = str_at(line, "/uuid");
+                if self.unheard.remove(said) { vec![Step::Heard(said.into())] } else { vec![] }
+            }
             "user" => self.tool_results(line),
             "control_request" => self.asked(line),
             "control_cancel_request" => {

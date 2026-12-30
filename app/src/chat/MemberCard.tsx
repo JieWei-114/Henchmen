@@ -3,6 +3,7 @@ import { Answer } from './Answer';
 import { ChangeCard } from './ChangeCard';
 import { SpentLine } from './SpentLine';
 import { type Thread, statusText, turnOf } from '../core/state';
+import { Aside } from './Aside';
 import { ToolCard } from './ToolCard';
 import type { Member } from '../core/types';
 
@@ -21,13 +22,16 @@ interface Props {
   /** Takes it out of the folder again; only on the Mac. */
   onUndo?: () => Promise<unknown>;
   onDecide: (chat: string, approval: string, allow: boolean, remember: boolean) => void;
+  /** A word to it while it works. */
+  onSay?: (chat: string, text: string) => Promise<boolean>;
 }
 
 /** A helper at work: closed, it shows its task and whatever waits for the user. */
-export function MemberCard({ member, answer, thread, once, onOpen, onVisit, onSettle, onUndo, onDecide }: Props) {
+export function MemberCard({ member, answer, thread, once, onOpen, onVisit, onSettle, onUndo, onDecide, onSay }: Props) {
   const [open, setOpen] = useState(false);
+  const [telling, setTelling] = useState(false);
   const known = turnOf(thread, member.turn);
-  const steps = (known ?? []).filter((i) => i.tool || i.kind === 'error');
+  const steps = (known ?? []).filter((i) => i.tool || i.kind === 'error' || i.kind === 'note');
   const shown = open ? steps : steps.filter((i) => i.tool?.status === 'waiting');
   const working = member.status === 'running';
   const { change } = member;
@@ -65,12 +69,24 @@ export function MemberCard({ member, answer, thread, once, onOpen, onVisit, onSe
                 tool={item.tool}
                 once={once}
                 onDecide={(...decision) => onDecide(member.chat, ...decision)}
+                onSay={onSay && ((text) => onSay(member.chat, text))}
               />
             ) : (
-              <div key={item.id} className="item error">
+              <div key={item.id} className={`item ${item.kind}`}>
                 {item.text}
               </div>
             ),
+          )}
+        </div>
+      )}
+      {working && thread?.running && onSay && !member.elsewhere && (
+        <div className="ask">
+          {telling ? (
+            <Aside label={`Tell ${member.agent}`} placeholder="It reads this at its next step" button="Tell it" onClose={() => setTelling(false)} onSay={(text) => onSay(member.chat, text)} />
+          ) : (
+            <button className="ghost" onClick={() => setTelling(true)}>
+              Tell {member.agent} something
+            </button>
           )}
         </div>
       )}

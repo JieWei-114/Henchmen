@@ -75,7 +75,10 @@ fn may_close(app: &AppHandle) -> bool {
     }
     let mut ask = app
         .dialog()
-        .message(format!("{}.\n\nClosing Slave ends this.", at_work.join(".\n")))
+        .message(format!(
+            "{}.\n\nClosing Slave ends this, and what was not sent is lost.",
+            at_work.join(".\n")
+        ))
         .title("Something is still at work")
         .kind(MessageDialogKind::Warning)
         // the first is what the Enter key takes
@@ -160,6 +163,7 @@ fn main() {
             let data = app.path().app_data_dir()?;
             let runtime = Runtime::new(&data, Timing::default(), sink).inspect_err(|e| say(e))?;
             tauri::async_runtime::spawn(Runtime::keep_time(Arc::downgrade(&runtime)));
+            tauri::async_runtime::spawn(Runtime::keep_conduit_told(Arc::downgrade(&runtime)));
             let pages = app.asset_resolver();
             runtime.serve_pages(Box::new(move |path| {
                 pages.get(path.into()).map(|page| (page.bytes, page.mime_type))

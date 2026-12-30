@@ -1,3 +1,4 @@
+import { PageTitle } from '../ui/PageTitle';
 import { useEffect, useState } from 'react';
 import { api } from '../core/bridge';
 import type { ConduitState, Config } from '../core/types';
@@ -59,7 +60,7 @@ export function ConduitPage({ run }: { run: Run }) {
   return (
     <div className="page">
       <header>
-        <h1>Conduit</h1>
+        <PageTitle>Conduit</PageTitle>
         <p>
           Conduit is your other app: it holds your notes and tasks, and searches the web. Connect it once, and the agents
           here can use them.

@@ -1,3 +1,4 @@
+import { PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 import { api } from '../core/bridge';
 import { when } from '../core/state';
@@ -143,7 +144,7 @@ export function ExamplesPage({ beat, run }: { beat: number; run: Run }) {
   return (
     <div className="page">
       <header>
-        <h1>Training data</h1>
+        <PageTitle>Training data</PageTitle>
         <p>
           What models learn from, and the questions they are compared with. Never use the same questions for both: a model that has seen
           them remembers the answers, and the comparison says nothing.

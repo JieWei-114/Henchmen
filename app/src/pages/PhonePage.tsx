@@ -1,3 +1,4 @@
+import { PageTitle } from '../ui/PageTitle';
 import { useEffect, useState } from 'react';
 import { api } from '../core/bridge';
 import type { PhoneState } from '../core/types';
@@ -38,7 +39,7 @@ export function PhonePage({ run, beat }: { run: Run; beat: number }) {
   return (
     <div className="page">
       <header>
-        <h1>Phone</h1>
+        <PageTitle>Phone</PageTitle>
         <p>
           See what your agents do, allow or refuse what waits, write and stop, from your phone. Only paired phones
           get in. Settings, rules and closed folders can only be changed here. Activity shows what was done from it.

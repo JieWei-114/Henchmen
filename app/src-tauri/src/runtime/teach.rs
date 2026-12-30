@@ -176,6 +176,16 @@ impl Runtime {
         lesson: &str,
         why: &str,
     ) -> Result<(), String> {
+        self.learn(agent, Some(agent), lesson, why)
+    }
+
+    pub(super) fn learn(
+        &self,
+        agent: &str,
+        by: Option<&str>,
+        lesson: &str,
+        why: &str,
+    ) -> Result<(), String> {
         const LEARNED: &str = "What you learned:";
         let lesson = lesson.split_whitespace().collect::<Vec<_>>().join(" ");
         if lesson.is_empty() || why.trim().is_empty() {
@@ -188,7 +198,7 @@ impl Runtime {
         } else {
             format!("{role}\n\n{LEARNED}\n- {lesson}")
         };
-        self.propose(agent, Some(agent), &after, why)
+        self.propose(agent, by, &after, why)
     }
 
     /// Another wording: what was tested before says nothing about it.

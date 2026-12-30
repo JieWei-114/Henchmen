@@ -35,7 +35,7 @@ fn bench(idle: Duration, ready: bool) -> (Arc<Runtime>, tempfile::TempDir) {
     }
     let config = json!({ "blocked": [], "voice": { "model": model, "words": "Kestrel" } });
     std::fs::write(data.join("config.json"), config.to_string()).unwrap();
-    let timing = Timing { idle, stop: Duration::from_millis(300) };
+    let timing = Timing { idle, stop: Duration::from_millis(300), crowded: || false };
     (Runtime::new(&data, timing, Box::new(|_| ())).unwrap(), dir)
 }
 

@@ -12,6 +12,10 @@ fn write(input: &Input) -> Vec<Step> {
     serde_json::to_value(input).map(Step::Write).into_iter().collect()
 }
 
+fn url(p: &Picture) -> String {
+    format!("data:{};base64,{}", p.kind, p.data)
+}
+
 impl Adapter for Local {
     fn args(&self, _resume: Option<&str>) -> Vec<String> {
         let options = serde_json::to_string(&self.0).unwrap_or_default();
@@ -30,8 +34,12 @@ impl Adapter for Local {
     }
 
     fn send(&mut self, text: &str, pictures: &[Picture]) -> Vec<Step> {
-        let url = |p: &Picture| format!("data:{};base64,{}", p.kind, p.data);
         write(&Input::Send { text: text.into(), pictures: pictures.iter().map(url).collect() })
+    }
+
+    fn add(&mut self, id: &str, text: &str, pictures: &[Picture]) -> Option<Vec<Step>> {
+        let pictures = pictures.iter().map(url).collect();
+        Some(write(&Input::Also { id: id.into(), text: text.into(), pictures }))
     }
 
     fn receive(&mut self, line: &Value) -> Vec<Step> {

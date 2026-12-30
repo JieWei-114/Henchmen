@@ -1,9 +1,16 @@
+import { PageTitle } from '../ui/PageTitle';
 import { useEffect, useState } from 'react';
 import { api, pickFolder } from '../core/bridge';
 import type { Agent, Team } from '../core/types';
-import { Field, Fold, SaveBar, Text } from '../ui/Fields';
+import { Field, Fold, Ideas, SaveBar, Text } from '../ui/Fields';
 import { Toggles } from '../ui/Pick';
 import { type Run, saved, useDraft, quietly } from '../ui/useDraft';
+
+const IDEAS = [
+  { name: 'Build and check', about: 'One writes the change, another reads it again and tests it.', size: 1 },
+  { name: 'Second opinion', about: 'All answer the same question on their own, then argue it out. For a decision that is hard to undo.', size: 3 },
+  { name: 'Read much, spend little', about: 'The one in charge thinks; a cheaper one reads the long files and reports back.', size: 1 },
+];
 
 function Form({ teams, agents, onSave, onBegin }: {
   teams: Team[];
@@ -79,6 +86,19 @@ function Form({ teams, agents, onSave, onBegin }: {
       >
         Add a team
       </button>
+      {agents.length > 1 && draft.length < 3 && (
+        <Ideas
+          all={IDEAS}
+          onPick={(at) => {
+            const { name, about, size } = IDEAS[at]!;
+            const lead = agents.find((a) => a.installed && a.leads) ?? agents[0];
+            // another model than the one in charge sees other faults
+            const others = agents.filter((a) => a.installed && a.id !== lead?.id);
+            setDraft([...draft, { id: '', name, about, lead: lead?.id ?? '', members: others.slice(0, size).map((a) => a.id) }]);
+            setOpen(draft.length);
+          }}
+        />
+      )}
       <SaveBar changed={changed} onUndo={undo} onSave={() => onSave(draft)} />
     </>
   );
@@ -92,7 +112,7 @@ export function TeamsPage({ agents, run, onOpen }: { agents: Agent[]; run: Run; 
   return (
     <div className="page">
       <header>
-        <h1>Teams</h1>
+        <PageTitle>Teams</PageTitle>
         <p>
           Agents that work together. The one in charge gives parts of the work to the others; they can ask each other
           while they work. Each brings its own role, which you write under Agents.

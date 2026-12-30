@@ -1,3 +1,4 @@
+import { PageTitle } from '../ui/PageTitle';
 import { useEffect, useState } from 'react';
 import { api } from '../core/bridge';
 import { size } from '../core/size';
@@ -334,7 +335,7 @@ export function TrainPage({ beat, run }: { beat: number; run: Run }) {
   return (
     <div className="page">
       <header>
-        <h1>Train</h1>
+        <PageTitle>Train</PageTitle>
         <p>Change what a model does by changing its weights. The model you begin with is never touched.</p>
       </header>
       <Bar state={state} run={run} />

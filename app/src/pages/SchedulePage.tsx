@@ -1,6 +1,7 @@
+import { PageTitle } from '../ui/PageTitle';
 import { useEffect, useState } from 'react';
 import { api } from '../core/bridge';
-import { Field, Fold, SaveBar, Text } from '../ui/Fields';
+import { Field, Fold, Ideas, SaveBar, Text } from '../ui/Fields';
 import { PickFolder, PickWho } from '../ui/Pick';
 import { every, folderName } from '../core/state';
 import type { Agent, Chat, Plan, Team } from '../core/types';
@@ -18,6 +19,30 @@ function daysOf(days: number[]) {
   return WEEK.filter((d) => days.includes(d)).map((d) => DAYS[d]).join(', ') || 'No day';
 }
 
+/** Today or later, as this Mac counts days. */
+const dayFrom = (ahead: number) => new Date(Date.now() + ahead * 86_400_000).toLocaleDateString('sv');
+
+/** When it comes, in as few words as it takes. */
+function timesOf(plan: Plan) {
+  if (plan.date) return `${plan.date === dayFrom(0) ? 'Today' : plan.date === dayFrom(1) ? 'Tomorrow' : plan.date}, ${plan.time}`;
+  const again = plan.every > 0 ? `, ${every(plan.every)}${plan.until && ` until ${plan.until}`}` : '';
+  return `${plan.time}${again} · ${daysOf(plan.days)}`;
+}
+
+const IDEAS: { name: string; about: string; plan: Partial<Plan> }[] = [
+  { name: 'Remind me once', about: 'A message on this Mac and your phone. No agent, no tokens.', plan: { remind: true, date: 'tomorrow' } },
+  {
+    name: 'Morning review',
+    about: 'Weekdays at 09:00: what changed yesterday, and what could break.',
+    plan: { name: 'Morning review', text: "Look at yesterday's changes in this project and list what could break, most serious first." },
+  },
+  {
+    name: 'Weekly check of dependencies',
+    about: 'Mondays at 10:00: what is out of date or known to be unsafe.',
+    plan: { name: 'Dependencies', time: '10:00', days: [1], text: 'Check the dependencies of this project: what is out of date, what has a known security problem, and what to update first. Change nothing.' },
+  },
+];
+
 function PlanFields({ plan, agents, teams, folders, onChange }: {
   plan: Plan;
   agents: Agent[];
@@ -27,13 +52,32 @@ function PlanFields({ plan, agents, teams, folders, onChange }: {
 }) {
   return (
     <>
-      <Field label="Name">
-        <input value={plan.name} placeholder="Morning review" onChange={(e) => onChange({ ...plan, name: e.target.value })} />
+      <Field label="What it is">
+        <select value={plan.remind ? 'remind' : 'work'} onChange={(e) => onChange({ ...plan, remind: e.target.value === 'remind', agent: plan.agent || (agents.find((a) => a.installed)?.id ?? ''), project: plan.project || (folders[0] ?? '') })}>
+          <option value="work">Work for an agent</option>
+          <option value="remind">A reminder for you</option>
+        </select>
       </Field>
+      <Field label={plan.remind ? 'Name (empty: its first line)' : 'Name'}>
+        <input value={plan.name} placeholder={plan.remind ? 'Call the bank' : 'Morning review'} onChange={(e) => onChange({ ...plan, name: e.target.value })} />
+      </Field>
+      <Field label="When">
+        <select value={plan.date ? 'once' : 'week'} onChange={(e) => onChange({ ...plan, date: e.target.value === 'once' ? dayFrom(1) : '', every: 0, until: '', on: true })}>
+          <option value="week">Every week, on chosen days</option>
+          <option value="once">Once</option>
+        </select>
+      </Field>
+      {plan.date ? (
+        <Field label="Day">
+          <input type="date" value={plan.date} min={dayFrom(0)} onChange={(e) => e.target.value && onChange({ ...plan, date: e.target.value, on: true })} />
+        </Field>
+      ) : (
+        <span />
+      )}
       <Field label="Time">
-        <input type="time" value={plan.time} onChange={(e) => onChange({ ...plan, time: e.target.value })} />
+        <input type="time" value={plan.time} onChange={(e) => onChange({ ...plan, time: e.target.value, on: plan.date ? true : plan.on })} />
       </Field>
-      <Field label="Again">
+      {plan.date ? <span /> : <Field label="Again">
         <select value={plan.every} onChange={(e) => onChange({ ...plan, every: Number(e.target.value), until: '' })}>
           <option value={0}>No, once a day</option>
           {EVERY.map((n) => (
@@ -42,17 +86,16 @@ function PlanFields({ plan, agents, teams, folders, onChange }: {
             </option>
           ))}
         </select>
-      </Field>
+      </Field>}
       {plan.every ? (
         <Field label="Until (empty: midnight)">
           <input type="time" value={plan.until} onChange={(e) => onChange({ ...plan, until: e.target.value })} />
         </Field>
-      ) : (
-        <span />
-      )}
-      <PickWho agent={plan.agent} team={plan.team} agents={agents} teams={teams} onChange={(agent, team) => onChange({ ...plan, agent, team })} />
-      <PickFolder project={plan.project} folders={folders} onChange={(project) => onChange({ ...plan, project })} />
-      <div className="field wide">
+      ) : null}
+      {!plan.remind && plan.every > 0 && <span />}
+      {!plan.remind && <PickWho agent={plan.agent} team={plan.team} agents={agents} teams={teams} onChange={(agent, team) => onChange({ ...plan, agent, team })} />}
+      {!plan.remind && <PickFolder project={plan.project} folders={folders} onChange={(project) => onChange({ ...plan, project })} />}
+      {!plan.date && <div className="field wide">
         <span>Days</span>
         <div className="toggles" role="group" aria-label="Days">
           {WEEK.map((d) => (
@@ -70,11 +113,11 @@ function PlanFields({ plan, agents, teams, folders, onChange }: {
             </button>
           ))}
         </div>
-      </div>
-      <Field label="What to do" wide>
+      </div>}
+      <Field label={plan.remind ? 'What to remind you of' : 'What to do'} wide>
         <Text
           value={plan.text}
-          placeholder="Look at yesterday's changes and list what could break."
+          placeholder={plan.remind ? 'Call the bank about the card.' : "Look at yesterday's changes and list what could break."}
           onChange={(text) => onChange({ ...plan, text })}
         />
       </Field>
@@ -103,6 +146,8 @@ function Form({ plans, agents, teams, folders, onSave }: {
     text: '',
     time: '09:00',
     days: [1, 2, 3, 4, 5],
+    date: '',
+    remind: false,
     on: true,
     every: 0,
     until: '',
@@ -133,10 +178,9 @@ function Form({ plans, agents, teams, folders, onSave }: {
                       Did not begin on {plan.last}: {plan.error} ·{' '}
                     </em>
                   )}
-                  {plan.time}
-                  {plan.every > 0 && `, ${every(plan.every)}${plan.until && ` until ${plan.until}`}`} · {daysOf(plan.days)} ·{' '}
-                  {teams.find((t) => t.id === plan.team)?.name ?? name(plan.agent)}
-                  {plan.project && ` · ${folderName(plan.project)}`}
+                  {plan.date && plan.last ? `Done, ${timesOf(plan)}` : timesOf(plan)} ·{' '}
+                  {plan.remind ? 'tells you' : (teams.find((t) => t.id === plan.team)?.name ?? name(plan.agent))}
+                  {!plan.remind && plan.project && ` · ${folderName(plan.project)}`}
                 </>
               }
               open={open === at}
@@ -164,8 +208,18 @@ function Form({ plans, agents, teams, folders, onSave }: {
           setOpen(draft.length);
         }}
       >
-        Add work
+        Add work or a reminder
       </button>
+      {first && draft.length < 3 && (
+        <Ideas
+          all={IDEAS}
+          onPick={(at) => {
+            const { plan } = IDEAS[at]!;
+            setDraft([...draft, { ...added(first.id), ...plan, date: plan.date ? dayFrom(1) : '' }]);
+            setOpen(draft.length);
+          }}
+        />
+      )}
       <SaveBar changed={changed} onUndo={undo} onSave={() => onSave(draft)} />
     </>
   );
@@ -190,10 +244,10 @@ export function SchedulePage({ agents, chats, beat, run }: {
   return (
     <div className="page">
       <header>
-        <h1>Schedule</h1>
+        <PageTitle>Schedule</PageTitle>
         <p>
-          Each begins a new chat at its time; what comes again on the same day goes on in that chat. It reads by itself; changes and commands wait there for your yes. Slave
-          has to be open. If it was closed, the work begins when you open it that day.
+          Work begins a new chat at its time; it reads by itself, and changes and commands wait there for your yes. A reminder only tells you. Slave has to be
+          open: what came while it was closed begins when you open it that day, and something set for once is never lost.
         </p>
       </header>
       {plans && (

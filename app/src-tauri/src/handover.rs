@@ -27,13 +27,17 @@ fn keep_end(text: &str, max: usize) -> &str {
 }
 
 fn tool_entry(tool: &Tool) -> Option<String> {
+    if tool.action == Action::Ask {
+        let answer = tool.output.as_deref().unwrap_or("Not answered");
+        return Some(format!("[The user was asked: {}]\nTheir answer: {answer}", tool.target));
+    }
     let what = match tool.action {
         // reading changed nothing, and the next agent reads for itself
         Action::Read => return None,
         Action::Edit => "Edit",
         Action::Run => "Command",
         Action::Send => "Sent",
-        Action::Other => "Tool",
+        Action::Ask | Action::Other => "Tool",
     };
     let outcome = match tool.status {
         ToolStatus::Done => "done",

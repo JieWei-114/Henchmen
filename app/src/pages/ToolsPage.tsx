@@ -1,3 +1,4 @@
+import { PageTitle } from '../ui/PageTitle';
 import { useEffect, useState } from 'react';
 import { api } from '../core/bridge';
 import type { Config, Extra, ExtraOffer } from '../core/types';
@@ -135,7 +136,7 @@ export function ToolsPage({ run }: { run: Run }) {
   return (
     <div className="page">
       <header>
-        <h1>Tools</h1>
+        <PageTitle>Tools</PageTitle>
         <p>
           What Claude and Codex may use besides their own tools. Each one that is on takes room in every conversation; one that is off takes none.{' '}
           {on.length ? `On now: ${on.map((t) => t.name).join(', ')}, together ${size(on.reduce((sum, t) => sum + t.tokens, 0))}.` : 'None is on now.'}

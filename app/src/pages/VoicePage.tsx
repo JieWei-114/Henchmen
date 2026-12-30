@@ -1,3 +1,4 @@
+import { PageTitle } from '../ui/PageTitle';
 import { useEffect, useState } from 'react';
 import { hush, read } from '../voice/aloud';
 import { api, desktop } from '../core/bridge';
@@ -126,7 +127,7 @@ export function VoicePage({ run, beat }: { run: Run; beat: number }) {
   return (
     <div className="page">
       <header>
-        <h1>Voice</h1>
+        <PageTitle>Voice</PageTitle>
         <p>
           Press the microphone in the message box, speak, and press it again. The words go into the box, where you
           can correct them before you send. It all happens on this Mac, and the sound is not kept.

@@ -16,6 +16,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
 use tokio::sync::{mpsc, oneshot};
 
+use super::between::TOLD;
 use super::conduit;
 use super::copy::{self, Copy, Taken};
 use super::extras;
@@ -202,14 +203,18 @@ impl Runtime {
         for agent in team {
             self.agent_for(agent, &chat.project)?;
         }
-        let mut live = lock(&self.live);
-        if self.busy(&live, id) {
-            return Err("the agent is still working".into());
+        {
+            let mut live = lock(&self.live);
+            lock(&self.store).set_team(id, team)?;
+            // one that works goes on: who is taken out gets no more, and it hears of new ones with the
+            // next message
+            if let Some(working) = live.get_mut(id).filter(|l| l.running) {
+                working.stale = true;
+            } else if let Some(live) = live.remove(id) {
+                end(live.pid);
+            }
         }
-        lock(&self.store).set_team(id, team)?;
-        if let Some(live) = live.remove(id) {
-            end(live.pid);
-        }
+        self.tell_later(id);
         Ok(())
     }
 
@@ -923,7 +928,7 @@ Do not do them again without asking"
     pub(super) async fn finish(self: &Arc<Self>, turn: u64, begun: Begun) -> Outcome {
         let Begun { job, number, name, child, mut item, _engaged } = begun;
         let lead = child.parent.clone().unwrap_or_default();
-        let (status, answer) = match self.work(turn, &lead, &job, &child).await {
+        let (status, answer) = match self.work(turn, &lead, &job, &child, &item).await {
             Ok(()) => {
                 let items = lock(&self.store).items(&child.id).unwrap_or_default();
                 let turn = items.iter().rposition(|i| i.kind == ItemKind::User).unwrap_or(0);
@@ -958,6 +963,7 @@ Do not do them again without asking"
         lead: &str,
         job: &Job,
         child: &Chat,
+        card: &Item,
     ) -> Result<(), String> {
         let folder = lock(&self.changing).entry(child.project.clone()).or_default().clone();
         // two that change the same files at once would undo each other's work
@@ -968,6 +974,7 @@ Do not do them again without asking"
         } else {
             Some(self.places.acquire().await.map_err(|e| e.to_string())?)
         };
+        let _helping = if job.lent { None } else { Some(self.memory_for(turn, lead, card).await) };
         if self.turn(lead) != Some(turn) {
             return Err("Not started: the user stopped this.".into());
         }
@@ -993,6 +1000,32 @@ Do not do them again without asking"
         ended.await.map_err(|_| "The chat was deleted.".to_owned())
     }
 
+    /// Waits while the memory is full and another helper is at work: the end of that one makes room.
+    /// The first always begins. What comes back is held for as long as this one works.
+    async fn memory_for(&self, turn: u64, lead: &str, card: &Item) -> Arc<()> {
+        let helping = self.helping.lock().await;
+        let mut told = false;
+        // one is this count itself
+        while Arc::strong_count(&helping) > 1
+            && self.turn(lead) == Some(turn)
+            && (self.timing.crowded)()
+        {
+            if !told {
+                told = true;
+                let mut card = card.clone();
+                if let Some(member) = &mut card.member {
+                    member.note = "waits for memory: this Mac has little left".into();
+                }
+                self.show(lead, card);
+            }
+            tokio::time::sleep(Duration::from_secs(1)).await;
+        }
+        if told && lock(&self.store).chat(lead).is_ok() {
+            self.show(lead, card.clone());
+        }
+        helping.clone()
+    }
+
     pub fn rules(&self) -> Result<Vec<Rule>, String> {
         Ok(lock(&self.store).setting("rules")?.unwrap_or_else(rules::default))
     }
@@ -1016,7 +1049,7 @@ Do not do them again without asking"
         self.turn(id).filter(|_| !stopped)
     }
 
-    pub(super) fn stop_members(&self, lead: &str) {
+    pub(super) fn stop_members(self: &Arc<Self>, lead: &str) {
         let members = self.members(lead).unwrap_or_default();
         for id in members {
             self.stop(&id);
@@ -1049,6 +1082,11 @@ fn says_problem(verdict: &str) -> bool {
 pub(super) fn report(items: &[Item]) -> (ToolStatus, String) {
     let said = items.iter().rfind(|i| i.kind == ItemKind::Text).map(|i| i.text.trim());
     let error = items.iter().rfind(|i| i.kind == ItemKind::Error).map(|i| i.text.trim());
+    let told: Vec<&str> = items
+        .iter()
+        .filter(|i| i.kind == ItemKind::Note)
+        .filter_map(|i| i.text.strip_prefix(TOLD))
+        .collect();
     let tools = |action: Action, wanted: &[ToolStatus]| {
         let mut targets: Vec<&str> = items
             .iter()
@@ -1070,6 +1108,7 @@ pub(super) fn report(items: &[Item]) -> (ToolStatus, String) {
         ("Commands that failed", tools(Action::Run, &[ToolStatus::Failed])),
         ("Not allowed", tools(Action::Edit, &[ToolStatus::Denied])),
         ("Commands not allowed", tools(Action::Run, &[ToolStatus::Denied])),
+        ("Meanwhile the user", told.join("; ")),
         ("It ended with an error", error.unwrap_or_default().into()),
     ] {
         if !list.is_empty() {

@@ -24,7 +24,8 @@ import { ResourcesPage } from './pages/ResourcesPage';
 import { RulesPage } from './pages/RulesPage';
 import { SchedulePage } from './pages/SchedulePage';
 import { SettingsPage } from './pages/SettingsPage';
-import { type Page, GroupTabs, SideIcon, Sidebar } from './Sidebar';
+import { groupOf, type Page, GroupTabs, SideIcon, Sidebar } from './Sidebar';
+import { Here } from './ui/PageTitle';
 import { forget } from './chat/keep';
 import { apply, named, withMember } from './core/state';
 import { useView } from './core/useView';
@@ -131,6 +132,7 @@ export function App() {
         }
         hear(notice);
         if (notice.type === 'running' || (notice.type === 'item' && (notice.item.tool || notice.item.member))) lookWaiting();
+        if (notice.type === 'later') setChats((all) => all.map((c) => (c.id === notice.chat && c.agent !== notice.agent ? { ...c, agent: notice.agent } : c)));
         if (notice.type !== 'running') return;
         // begun on the phone, it is not in the list yet
         if (notice.running) void quietly(run, async () => setChats(await api.chats()));
@@ -221,9 +223,9 @@ export function App() {
       setChats(await api.chats());
     });
 
-  const change = (id: string, agent: string) =>
+  const change = (id: string, agent: string, now = false) =>
     run(async () => {
-      await api.switch(id, agent);
+      await api.switch(id, agent, now);
       setChats(await api.chats());
       await open(id);
     });
@@ -266,6 +268,7 @@ export function App() {
     await run(async () => {
       const { id } = view.chat;
       if (typeof how === 'object') await api.askChat(id, how.chat, text, pictures, files);
+      else if (how === 'now' || how === 'after') await api.say(id, text, pictures, files, how === 'now');
       else await (how === 'discuss' ? api.discuss : api.send)(id, text, pictures, files);
       sent = true;
       setChats(await api.chats());
@@ -306,6 +309,7 @@ export function App() {
           </div>
         )}
         <GroupTabs page={page} onPage={go} />
+        <Here.Provider value={groupOf(page)}>
         <Guard key={page === 'chat' ? `chat ${view?.chat.id}` : page} instead={<Broken />}>
         {page === 'rules' ? (
           <RulesPage
@@ -380,7 +384,11 @@ export function App() {
                 setChats(await api.chats());
               })
             }
-            onAgent={(agent) => change(view.chat.id, agent)}
+            onAgent={(agent, now) => change(view.chat.id, agent, now)}
+            onAnswer={(approval, text) => run(() => api.answer(view.chat.id, approval, text))}
+            onSay={(chat, text) => run(() => api.say(chat, text, [], [], true))}
+            onSaid={(said, text, now) => run(() => api.said(view.chat.id, said, text, now))}
+            onTeach={(agent, lesson) => run(() => api.teach(agent, lesson, `You said so about an answer in “${view.chat.title}”`))}
             onTeam={(team) => setTeam(view.chat.id, team)}
             teams={teams}
             onSaved={(team) => takeTeam(view.chat.id, view.chat.agent, team)}
@@ -410,6 +418,7 @@ export function App() {
           </div>
         )}
         </Guard>
+        </Here.Provider>
       </main>
     </div>
   );

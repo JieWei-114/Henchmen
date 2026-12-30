@@ -1,3 +1,4 @@
+import { PageTitle } from '../ui/PageTitle';
 import { type ReactNode, useEffect, useState } from 'react';
 import { api, desktop } from '../core/bridge';
 import { ANYWHERE, HERE, KEYS } from '../core/keys';
@@ -12,6 +13,15 @@ const Keys = ({ keys }: { keys: string }) => (
     ))}
   </span>
 );
+
+/** When to reach for it, and what that saves. */
+const WHEN: { when: string; saves: string; page: Page; open: string }[] = [
+  { when: 'Work you can hand over', saves: 'Say what you want in a chat. The agent reads and does it; before it changes something you see what, and say yes or no.', page: 'chat', open: 'To the chat' },
+  { when: 'Too much for one agent', saves: 'Several at once, each in its own copy of the folder. You read what each changed and take it or not, instead of waiting for one after the other.', page: 'teams', open: 'Make a team' },
+  { when: 'A decision that is hard to undo', saves: 'Discuss: each answers alone, then judges the others without knowing who wrote what. You see where they differ before you decide.', page: 'teams', open: 'Choose who' },
+  { when: 'The same thing every day', saves: 'It begins by itself at its time, or when a page or a number changes. You only read what came out. A reminder costs no tokens.', page: 'schedule', open: 'Plan it' },
+  { when: 'A plan that runs out', saves: 'The next agent of your list goes on in the same chat, told what was said. The work does not stand still until the plan starts again.', page: 'settings', open: 'Choose who goes on' },
+];
 
 const Row = ({ name, about, children }: { name: string; about?: string; children: ReactNode }) => (
   <div className="setting">
@@ -45,8 +55,21 @@ export function GuidePage({ run, onPage }: { run: Run; onPage: (page: Page) => v
   return (
     <div className="page guide">
       <header>
-        <h1>Guide</h1>
+        <PageTitle>Guide</PageTitle>
+        <p>Slave puts AI agents to work for you: Claude, Codex, a model on this Mac, or another. You say what, see each step, and decide on every change.</p>
       </header>
+
+      <h2>When to use it</h2>
+      <section className="card">
+        {WHEN.map(({ when, saves, page, open }) => (
+          <Row key={when} name={when} about={saves}>
+            <button onClick={() => onPage(page)}>{open}</button>
+          </Row>
+        ))}
+        <Row name="Together with Conduit" about="Conduit is what the agents know and what there is to do: notes, tasks, your services. Slave is who does it, and how. What waits for your yes here shows in Conduit's overview too; you give it here.">
+          <button onClick={() => onPage('conduit')}>Connect</button>
+        </Row>
+      </section>
 
       <h2>Talk with Slave</h2>
       <section className="card">
@@ -93,6 +116,18 @@ export function GuidePage({ run, onPage }: { run: Run; onPage: (page: Page) => v
         </ol>
       </section>
 
+      <h2>While an agent works</h2>
+      <section className="card">
+        <ol>
+          <li>Keep writing. &quot;Tell it now&quot; reaches it at its next step, and it goes on with that in mind. &quot;After this&quot; waits until it is done; until then you can change it or take it back. Pictures and files go along.</li>
+          <li>Pick another agent and it takes over when this one is done, or at once if you press Take over now. It is given all that was said.</li>
+          <li>Add or take away helpers at any time. Open the card of one at work to tell it something.</li>
+          <li>When it needs a decision it asks, with answers to press. Say it your way, or press You decide. An agent on this Mac asks in its answer instead.</li>
+          <li>To say no and what to do instead, press &quot;No, do this instead&quot;.</li>
+          <li>Under an answer, press Feedback. It tries again; tick the box to teach it for next time.</li>
+        </ol>
+      </section>
+
       <h2>Several agents on one task</h2>
       <section className="card">
         <ol>
@@ -109,6 +144,7 @@ export function GuidePage({ run, onPage }: { run: Run; onPage: (page: Page) => v
         <ol>
           <li>Under Agents, write each one&apos;s role. Under Teams, put them together and say who is in charge.</li>
           <li>While they work they ask each other. Open a helper&apos;s card and press &quot;All it was told&quot; to see what it was given.</li>
+          <li>With Discuss they first answer alone, then score each other without names, and the one in charge concludes. If memory runs low, helpers begin one after the other.</li>
           <li>In the message box, type @ to ask another of your chats. It answers with all it knows from there, and this one goes on with the answer.</li>
           <li>Under Improve, change what one is told: it is tested against itself, and the change is kept only if it does better. The model stays the same.</li>
         </ol>
@@ -119,7 +155,7 @@ export function GuidePage({ run, onPage }: { run: Run; onPage: (page: Page) => v
 
       <h2>What happens by itself</h2>
       <section className="card">
-        <Row name="Schedule" about="Work at a set time, once a day or again and again">
+        <Row name="Schedule" about="Work or a reminder at a set time: once, every day, or again and again">
           <button onClick={() => onPage('schedule')}>Open</button>
         </Row>
         <Row name="Watch" about="Follows feeds, numbers and pages without tokens; tells you or calls an agent when something counts">

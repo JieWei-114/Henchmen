@@ -1,3 +1,4 @@
+import { PageTitle } from '../ui/PageTitle';
 import { useEffect, useState } from 'react';
 import { api } from '../core/bridge';
 import { Field, Fold, SaveBar, Text } from '../ui/Fields';
@@ -275,7 +276,7 @@ export function AgentsPage({ agents, run, onAgents }: { agents: Agent[]; run: Ru
   return (
     <div className="page">
       <header>
-        <h1>Agents</h1>
+        <PageTitle>Agents</PageTitle>
         <p>One added here can be chosen everywhere: in chats, teams, Who does what, Tests, Schedule and Watch.</p>
       </header>
       {config && (

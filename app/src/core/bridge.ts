@@ -28,7 +28,8 @@ export const api = {
   folders: () => call<Folder[]>('folders'),
   setFolder: (path: string, access: Access) => call<Folder[]>('set_folder', { path, access }),
   activity: (words: string) => call<Did[]>('activity', { words }),
-  switch: (id: string, agent: string) => call<null>('switch', { id, agent }),
+  /** While one works the other goes on after it, or `now`. */
+  switch: (id: string, agent: string, now = false) => call<null>('switch', { id, agent, now }),
   openPage: (text: string) => call<null>('open_page', { text }),
   rename: (id: string, text: string) => call<null>('rename', { id, text }),
   remove: (id: string) => call<null>('delete', { id }),
@@ -65,6 +66,8 @@ export const api = {
   setKey: (id: string, text: string) => call<string[]>('set_key', { id, text }),
   sends: (id: string) => call<Sent[]>('sends', { id }),
   lessons: () => call<Lessons>('lessons'),
+  /** A rule for next time; it waits with the lessons. */
+  teach: (agent: string, lesson: string, why: string) => call<null>('teach', { agent, lesson, why }),
   propose: (agent: string, role: string, why: string) => call<null>('propose', { agent, role, why }),
   editLesson: (id: string, text: string) => call<null>('edit_lesson', { id, text }),
   testLesson: (id: string, exercises: string[], rounds: number) => call<null>('test_lesson', { id, exercises, rounds }),
@@ -114,6 +117,11 @@ export const api = {
   fileState: (id: string, key: string, name: string, file?: number) => call<Given>('file_state', { id, key, name, file }),
   fileDrop: (id: string, key: string, file?: number) => call<null>('file_drop', { id, key, file }),
   fileKeep: (id: string, item: string, file: number) => call<null>('file_keep', { id, item, file }),
+  /** While its agent works: `now` into that work, otherwise after it. */
+  say: (id: string, text: string, pictures: string[], files: number[], now: boolean) => call<null>('say', { id, text, pictures, files, now }),
+  /** Changes one that waits; without text it is taken back. */
+  said: (id: string, said: string, text: string | null, now: boolean) => call<null>('said', { id, said, text, now }),
+  answer: (id: string, approval: string, text: string) => call<null>('answer', { id, approval, text }),
   picture: (id: string, name: string) => call<string>('picture', { id, name }),
   settle: (id: string, item: string, take: boolean) => call<null>('settle', { id, item, take }),
   undo: (id: string, item: string) => call<null>('undo', { id, item }),

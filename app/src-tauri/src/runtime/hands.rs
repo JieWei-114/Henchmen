@@ -8,6 +8,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::time::Instant;
 
+use super::between::ASK;
 use super::push::News;
 use super::{Event, Runtime, lock, now};
 use crate::connections::Connection;
@@ -83,6 +84,10 @@ impl Runtime {
         let uses = self.uses(chat)?;
         let may = |what: &str| uses.iter().any(|u| u == what);
         let mut tools = vec![];
+        // nobody ticks this one: whoever works for the user may ask them. A helper asks its lead
+        if lock(&self.store).chat(chat)?.parent.is_none() {
+            tools.push(Self::ask_user_tool());
+        }
         if may(FOUND) {
             let watches = self.watches()?;
             let names: Vec<_> = watches.iter().map(|w| &w.name).collect();
@@ -147,6 +152,9 @@ do better with it. One rule, general enough to hold next time, and how you would
         let uses = self.uses(chat)?;
         let may = |what: &str| uses.iter().any(|u| u == what);
         match name {
+            ASK if lock(&self.store).chat(chat)?.parent.is_none() => {
+                self.ask_user(chat, args).await
+            }
             FOUND if may(FOUND) => {
                 self.with_card(chat, "Look at what was found", args, self.look_up(args))
             }

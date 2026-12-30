@@ -27,6 +27,11 @@ pub trait Adapter: Send {
     /// The process has started.
     fn start(&mut self) -> Vec<Step>;
     fn send(&mut self, text: &str, pictures: &[Picture]) -> Vec<Step>;
+    /// Something for the work that goes on. None: it cannot be given at this moment. Later it may say
+    /// with `Step::Missed` that the work was done before.
+    fn add(&mut self, _id: &str, _text: &str, _pictures: &[Picture]) -> Option<Vec<Step>> {
+        None
+    }
     fn receive(&mut self, line: &Value) -> Vec<Step>;
     /// The user's answer. An approval that is no longer waiting gives no steps.
     fn decide(&mut self, approval: &str, allow: bool) -> Vec<Step>;

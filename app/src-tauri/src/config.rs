@@ -18,6 +18,9 @@ pub struct Config {
     pub local_ports: Vec<String>,
     #[serde(default)]
     pub limits: Limits,
+    /// Who goes on in a chat whose agent has used up its plan, the first choice first.
+    #[serde(default)]
+    pub takeover: Vec<String>,
     #[serde(default)]
     pub voice: Voice,
     #[serde(default)]
@@ -316,6 +319,7 @@ impl Default for Config {
             blocked: vec![],
             local_ports: vec![],
             limits: Limits::default(),
+            takeover: vec![],
             voice: Voice::default(),
             conduit: Conduit::default(),
             tools: vec![],
@@ -400,6 +404,9 @@ impl Config {
             list.iter().map(|l| l.trim().to_owned()).filter(|l| !l.is_empty()).collect()
         };
         self.limits = self.limits.checked()?;
+        let agents = &self.agents;
+        self.takeover.retain(|id| agents.iter().any(|a| a.id == *id));
+        self.takeover.dedup();
         self.conduit = self.conduit.checked()?;
         self.tools = self.tools.into_iter().map(Extra::checked).collect::<Result<_, _>>()?;
         for (at, tool) in self.tools.iter().enumerate() {
@@ -514,6 +521,7 @@ mod tests {
             agents: vec![],
             local_ports: vec![],
             limits: Limits::default(),
+            takeover: vec![],
             voice: Voice::default(),
             conduit: Conduit::default(),
             tools: vec![],

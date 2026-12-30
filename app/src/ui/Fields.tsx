@@ -180,3 +180,20 @@ export function SaveBar({ changed, onUndo, onSave }: { changed: boolean; onUndo:
     </div>
   );
 }
+
+/** Where to begin, for a page with little on it yet: each fills in the form, nothing starts by itself. */
+export function Ideas({ all, onPick }: { all: { name: string; about: string }[]; onPick: (at: number) => void }) {
+  return (
+    <section className="ideas" aria-label="Start from one of these">
+      <h2>Start from one of these</h2>
+      <div>
+        {all.map(({ name, about }, at) => (
+          <button key={name} onClick={() => onPick(at)}>
+            <b>{name}</b>
+            <small>{about}</small>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}

@@ -1,3 +1,4 @@
+import { PageTitle } from '../ui/PageTitle';
 import { useEffect, useState } from 'react';
 import { api } from '../core/bridge';
 import { Remove, SaveBar, Setting, Table, Text } from '../ui/Fields';
@@ -11,12 +12,56 @@ const LIMITS: { id: keyof Config['limits']; name: string; about: string; most: n
   { id: 'plan_percent', name: 'Stop at % of a plan', about: 'Nothing new begins above it. 100: no limit', most: 100 },
 ];
 
+/** Those of the list go on one after the other; another company then reads what was said, so nobody is on it at first. */
+function Takeover({ config, onChange }: { config: Config; onChange: (takeover: string[]) => void }) {
+  const { agents, takeover } = config;
+  const left = agents.filter((a) => !takeover.includes(a.id));
+  return (
+    <>
+      <h2>When a plan is used up</h2>
+      <p>
+        The next agent here goes on in the same chat by itself, and the chat says who and why. It is told what was said so far, so list only those
+        that may read it. An offline folder stays with local agents, and two agents of one plan never take turns.
+      </p>
+      <section className="card">
+        {takeover.map((id, at) => (
+          <div key={id} className="setting">
+            <span>
+              <b>
+                {at + 1}. {agents.find((a) => a.id === id)?.name ?? id}
+              </b>
+            </span>
+            <span className="actions">
+              <button disabled={at === 0} onClick={() => onChange(takeover.with(at, takeover[at - 1]!).with(at - 1, id))}>
+                Earlier
+              </button>
+              <button onClick={() => onChange(takeover.filter((x) => x !== id))}>Remove</button>
+            </span>
+          </div>
+        ))}
+        {left.length > 0 && (
+          <Setting name={takeover.length ? 'And after that' : 'Nobody yet: the chat waits until the plan starts again'}>
+            <select value="" onChange={(e) => e.target.value && onChange([...takeover, e.target.value])}>
+              <option value="">Add an agent…</option>
+              {left.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          </Setting>
+        )}
+      </section>
+    </>
+  );
+}
+
 function Form({ config, commands, onSave }: {
   config: Config;
   commands: Command[];
   onSave: (config: Config, commands: Command[]) => void;
 }) {
-  const c = useDraft('settings', config, (c) => [c.limits, c.local_ports]);
+  const c = useDraft('settings', config, (c) => [c.limits, c.local_ports, c.takeover]);
   const list = useDraft('commands', commands);
   const { limits, local_ports } = c.draft;
   return (
@@ -46,6 +91,7 @@ function Form({ config, commands, onSave }: {
           />
         </Setting>
       </section>
+      <Takeover config={c.draft} onChange={(takeover) => c.setDraft({ ...c.draft, takeover })} />
       <h2>Commands</h2>
       <p>Type / and the name in a chat to send the text. What you write after the name is added to it.</p>
       <Table columns="140px minmax(0, 1fr)" names={['Name', 'Text']}>
@@ -92,7 +138,7 @@ export function SettingsPage({ commands, run, onCommands }: {
   return (
     <div className="page">
       <header>
-        <h1>General</h1>
+        <PageTitle>General</PageTitle>
       </header>
       <section className="card">
         <Setting name="Colours">
@@ -119,8 +165,8 @@ export function SettingsPage({ commands, run, onCommands }: {
           onSave={(next, list) =>
             run(async () => {
               onCommands(saved(await api.setCommands(list)));
-              const { limits, local_ports } = next;
-              setConfig(saved(await api.setConfig({ ...(await api.config()), limits, local_ports })));
+              const { limits, local_ports, takeover } = next;
+              setConfig(saved(await api.setConfig({ ...(await api.config()), limits, local_ports, takeover })));
             })
           }
         />

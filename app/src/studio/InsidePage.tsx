@@ -1,3 +1,4 @@
+import { PageTitle } from '../ui/PageTitle';
 import { useEffect, useState } from 'react';
 import { api } from '../core/bridge';
 import { Field, NumberBox, Text } from '../ui/Fields';
@@ -226,7 +227,7 @@ export function InsidePage({ beat, run }: { beat: number; run: Run }) {
   return (
     <div className="page">
       <header>
-        <h1>Look inside</h1>
+        <PageTitle>Look inside</PageTitle>
         <p>
           See a model answer, layer by layer, and turn parts of it off to see what they were for. Nobody can yet explain in full why a large model says
           what it says. This page shows what can be measured, and tells how far to trust it.

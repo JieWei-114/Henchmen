@@ -20,7 +20,7 @@ use sha2::Sha256;
 use tokio::time::Instant;
 
 use super::{Event, Notice, Runtime, lock, now};
-use crate::types::{Item, Member, Review};
+use crate::types::{Action, Item, Member, Review};
 
 /// Who carries messages to phones and browsers. Nothing is sent to any other address.
 const CARRIERS: [&str; 4] =
@@ -68,6 +68,11 @@ fn question(item: &Item, agent: &str) -> Option<String> {
     let changed = |m: &&Member| m.change.as_ref().is_some_and(|c| c.review == Review::Waiting);
     if let Some(member) = item.member.as_ref().filter(changed) {
         return Some(format!("{} changed files: bring them in?", member.agent));
+    }
+    if let Some(tool) =
+        item.tool.as_ref().filter(|t| t.action == Action::Ask && t.approval.is_some())
+    {
+        return Some(format!("{agent} asks: {}", tool.target));
     }
     let asks = item.tool.as_ref().is_some_and(|t| t.approval.is_some());
     asks.then(|| format!("{agent} waits for your yes"))
@@ -286,7 +291,9 @@ impl Runtime {
         for (id, _) in ended {
             // deleted, or an exercise
             let Ok(chat) = lock(&self.store).chat(&id) else { continue };
-            if chat.parent.is_some() || self.is_exam(&chat.project) {
+            // or another went on with it
+            let goes_on = lock(&self.live).get(&id).is_some_and(|l| l.running);
+            if goes_on || chat.parent.is_some() || self.is_exam(&chat.project) {
                 continue;
             }
             let who = config.agent(&chat.agent).map_or(chat.agent.clone(), |a| a.name.clone());

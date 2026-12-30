@@ -1,3 +1,4 @@
+import { PageTitle } from '../ui/PageTitle';
 import { useEffect, useState } from 'react';
 import { api } from '../core/bridge';
 import { folderName } from '../core/state';
@@ -29,7 +30,7 @@ export function ActivityPage({ run, beat, onOpen }: { run: Run; beat: number; on
   return (
     <div className="page">
       <header>
-        <h1>Activity</h1>
+        <PageTitle>Activity</PageTitle>
         <p>
           Every file changed, command run and thing sent, and who allowed it, here or from a phone. It stays when a chat is
           deleted. Reading is not listed.

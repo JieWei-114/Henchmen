@@ -8,8 +8,13 @@ import { useFiles } from '../chat/useFiles';
 import { usePictures } from '../chat/usePictures';
 import { going, words } from '../chat/keep';
 import { api } from './bridge';
+import { QuestionCard } from '../chat/QuestionCard';
+import { Waiting } from '../chat/Waiting';
 import { ToolCard } from '../chat/ToolCard';
 import type { Agent, Command } from '../core/types';
+
+/** While the agent works, into that work or after it. */
+export type PhoneHow = 'send' | 'discuss' | 'now' | 'after';
 
 interface Props {
   view: View;
@@ -21,7 +26,10 @@ interface Props {
   onMember: (chat: string) => void;
   onSettle: (item: string, take: boolean) => Promise<unknown>;
   onError: (error: string) => void;
-  onSend: (text: string, discuss: boolean, pictures: string[], files: number[]) => Promise<boolean>;
+  onAnswer: (chat: string, approval: string, text: string) => Promise<unknown>;
+  onSay: (chat: string, text: string) => Promise<boolean>;
+  onSaid: (said: string, text: string | null, now: boolean) => Promise<unknown>;
+  onSend: (text: string, how: PhoneHow, pictures: string[], files: number[]) => Promise<boolean>;
   onStop: () => void;
 }
 
@@ -47,14 +55,14 @@ export function ChatPage(props: Props) {
   }, [items, running, members]);
 
   const empty = (!draft.trim() && !pictures.length && !files.files.length) || !files.ready || !ready || closed || sending;
-  const send = async (discuss: boolean) => {
-    if (empty || running) return;
+  const send = async (how: PhoneHow) => {
+    if (empty) return;
     atEnd.current = true;
     const these = files.files;
     going.set(chat.id, () => true);
-    if (await onSend(expand(draft, commands), discuss, pictures, files.ids)) {
-      // what was written meanwhile stays
-    words.set(chat.id, (now) => (now === draft ? '' : now));
+    if (await onSend(expand(draft, commands), how, pictures, files.ids)) {
+        // what was written meanwhile stays
+      words.set(chat.id, (now) => (now === draft ? '' : now));
       picturesSent(pictures);
       files.sent(these);
     }
@@ -99,9 +107,12 @@ export function ChatPage(props: Props) {
               onOpen={onMember}
               onSettle={(take) => onSettle(item.id, take)}
               onDecide={onDecide}
+              onSay={props.onSay}
             />
+          ) : item.tool?.action === 'ask' ? (
+            <QuestionCard key={item.id} item={item} onAnswer={(approval, text) => props.onAnswer(chat.id, approval, text)} />
           ) : item.tool ? (
-            <ToolCard key={item.id} once tool={item.tool} onDecide={(approval, allow) => onDecide(chat.id, approval, allow)} />
+            <ToolCard key={item.id} once tool={item.tool} onDecide={(approval, allow) => onDecide(chat.id, approval, allow)} onSay={(text) => props.onSay(chat.id, text)} />
           ) : (
             <div key={item.id} className={`item ${item.kind}`}>
               <Pictures names={item.pictures} load={(name) => api.picture(chat.id, name)} />
@@ -112,33 +123,38 @@ export function ChatPage(props: Props) {
         )}
         {running && !waits(view) && <div className="working">{status ?? 'Working…'}</div>}
       </div>
-      {!running && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void send(false);
-          }}
-        >
-          <Chosen pictures={pictures} onRemove={remove} />
-          <Uploads files={files.files} onRemove={files.remove} />
-          <AttachButton onAdd={add} />
-          <textarea
-            aria-label="Message"
-            rows={2}
-            value={draft}
-            placeholder={closed ? 'This agent may not see this folder. Change it on the Mac.' : 'What should it do?'}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-          {chat.team.length > 0 && (
-            <button type="button" disabled={empty} onClick={() => void send(true)}>
-              Discuss
-            </button>
-          )}
-          <button className="primary" disabled={empty}>
-            {sending ? 'Sending…' : 'Send'}
+      <Waiting later={view.later ?? { said: [], next: null }} running={running} next={agents.find((a) => a.id === view.later?.next)?.name} onChange={props.onSaid} />
+      <form
+        className="writes"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send(running ? 'now' : 'send');
+        }}
+      >
+        <Chosen pictures={pictures} onRemove={remove} />
+        <Uploads files={files.files} onRemove={files.remove} />
+        <AttachButton onAdd={add} />
+        <textarea
+          aria-label="Message"
+          rows={2}
+          value={draft}
+          placeholder={closed ? 'This agent may not see this folder. Change it on the Mac.' : running ? 'Say something while it works' : 'What should it do?'}
+          onChange={(e) => setDraft(e.target.value)}
+        />
+        {running && !empty && (
+          <button type="button" onClick={() => void send('after')}>
+            After this
           </button>
-        </form>
-      )}
+        )}
+        {!running && chat.team.length > 0 && (
+          <button type="button" disabled={empty} onClick={() => void send('discuss')}>
+            Discuss
+          </button>
+        )}
+        <button className="primary" disabled={empty}>
+          {sending ? 'Sending…' : running ? 'Tell it now' : 'Send'}
+        </button>
+      </form>
     </div>
   );
 }

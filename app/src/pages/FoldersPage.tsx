@@ -1,3 +1,4 @@
+import { PageTitle } from '../ui/PageTitle';
 import { useEffect, useState } from 'react';
 import { api, pickFolder } from '../core/bridge';
 import { ACCESS, home } from '../core/state';
@@ -16,7 +17,7 @@ export function FoldersPage({ run }: { run: Run }) {
   return (
     <div className="page">
       <header>
-        <h1>Folders</h1>
+        <PageTitle>Folders</PageTitle>
         <p>
           Who may see what is in a folder. It holds wherever an agent works: a closed folder inside an open one stays
           closed. macOS and Codex enforce it, not a request to the agent. If it was

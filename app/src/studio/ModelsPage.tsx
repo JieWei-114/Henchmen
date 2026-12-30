@@ -1,3 +1,4 @@
+import { PageTitle } from '../ui/PageTitle';
 import { useState } from 'react';
 import { api } from '../core/bridge';
 import { size } from '../core/size';
@@ -418,7 +419,7 @@ export function ModelsPage({ beat, run, onAgents, onTrain }: { beat: number; run
   return (
     <div className="page">
       <header>
-        <h1>My models</h1>
+        <PageTitle>My models</PageTitle>
         <p>Open models on this Mac. Training changes the model itself: what it knows and how it answers. To change only what an agent is told, use Team, Improve.</p>
       </header>
       <Bar state={state} run={run} />

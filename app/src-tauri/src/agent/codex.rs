@@ -24,6 +24,8 @@ const THREAD: u64 = 3;
 /// Turn requests, from here up.
 const TURN: u64 = 100;
 const INTERRUPT: u64 = 50;
+/// Before the id of what was said in the middle of its work.
+const STEER: &str = "steer:";
 
 pub struct Codex {
     model: Option<String>,
@@ -379,6 +381,15 @@ fn command(text: &str) -> String {
         .into()
 }
 
+fn input(text: &str, pictures: &[Picture]) -> Value {
+    let pictures = pictures
+        .iter()
+        .map(|p| json!({ "type": "image", "url": format!("data:{};base64,{}", p.kind, p.data) }));
+    let text =
+        (!text.is_empty()).then(|| json!({ "type": "text", "text": text, "text_elements": [] }));
+    pictures.chain(text).collect()
+}
+
 impl Adapter for Codex {
     fn args(&self, _resume: Option<&str>) -> Vec<String> {
         // the user's hooks, apps and plugins would act outside what Slave asks about
@@ -398,12 +409,7 @@ impl Adapter for Codex {
         if self.refused {
             return vec![Step::TurnEnd { error: Some(OPEN.into()) }];
         }
-        let pictures = pictures.iter().map(
-            |p| json!({ "type": "image", "url": format!("data:{};base64,{}", p.kind, p.data) }),
-        );
-        let text = (!text.is_empty())
-            .then(|| json!({ "type": "text", "text": text, "text_elements": [] }));
-        let input = pictures.chain(text).collect();
+        let input = input(text, pictures);
         if self.thread.is_none() {
             self.queued = Some(input);
             return vec![];
@@ -411,9 +417,21 @@ impl Adapter for Codex {
         self.turn_with(&input)
     }
 
+    fn add(&mut self, id: &str, text: &str, pictures: &[Picture]) -> Option<Vec<Step>> {
+        let (thread, turn) = (self.thread.as_ref()?, self.turn.as_ref()?);
+        Some(vec![Step::Write(json!({
+            "id": format!("{STEER}{id}"), "method": "turn/steer",
+            "params": { "threadId": thread, "expectedTurnId": turn, "input": input(text, pictures) }
+        }))])
+    }
+
     fn receive(&mut self, line: &Value) -> Vec<Step> {
         let method = str_at(line, "/method");
         if method.is_empty() {
+            if let Some(said) = str_at(line, "/id").strip_prefix(STEER) {
+                let (late, said) = (!line["error"].is_null(), said.to_owned());
+                return vec![if late { Step::Missed(said) } else { Step::Heard(said) }];
+            }
             return line["id"].as_u64().map_or_else(Vec::new, |id| self.answer(id, line));
         }
         if !line["id"].is_null() {
@@ -529,6 +547,27 @@ mod tests {
         for steps in [c.receive(&answer), c.send("again", &[])] {
             assert!(matches!(steps[..], [Step::TurnEnd { error: Some(_) }]), "{steps:?}");
         }
+    }
+
+    #[test]
+    fn what_is_said_meanwhile_goes_into_the_turn_or_comes_back() {
+        let mut c = open();
+        assert!(c.add("1", "and this", &[]).is_none(), "no turn has begun");
+        c.receive(
+            &json!({"method": "turn/started", "params": {"threadId": "th", "turn": {"id": "u"}}}),
+        );
+
+        let steps = c.add("1", "and this", &[]).unwrap();
+        let taken = c.receive(&json!({"id": "steer:1", "result": {"turnId": "u"}}));
+        let late = c.receive(&json!({"id": "steer:2", "error": {"message": "no active turn"}}));
+
+        let [Step::Write(line)] = &steps[..] else { panic!("{steps:?}") };
+        assert_eq!(
+            (&line["method"], &line["params"]["expectedTurnId"]),
+            (&json!("turn/steer"), &json!("u"))
+        );
+        assert_eq!(taken, [Step::Heard("1".into())]);
+        assert_eq!(late, [Step::Missed("2".into())]);
     }
 
     #[test]

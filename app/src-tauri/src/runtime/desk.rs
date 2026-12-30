@@ -5,6 +5,7 @@ use std::path::Path;
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
+use super::push::News;
 use super::{Event, Runtime, end, lock};
 use crate::commands::{self, Command};
 use serde::{Deserialize, Serialize};
@@ -298,6 +299,7 @@ impl Runtime {
         let what = match tool.action {
             Action::Edit => "change",
             Action::Send => "send",
+            Action::Ask => "question",
             _ => "run",
         };
         Ok((chat, format!("{what} {}", tool.target)))
@@ -413,6 +415,17 @@ impl Runtime {
         lock(&self.store).set_setting("plans", &plans)?;
         for n in &due {
             let plan = &mut plans[*n];
+            // it has come: kept to be seen, or given another day
+            if !plan.date.is_empty() {
+                plan.on = false;
+            }
+            if plan.remind {
+                let news =
+                    News { title: plan.name.clone(), body: plan.text.clone(), chat: String::new() };
+                plan.error = self.tell_away(&news).err().unwrap_or_default();
+                self.tell("", Event::News { news });
+                continue;
+            }
             // the time before is still at work: this one is left out
             if lock(&self.live).get(&plan.chat).is_some_and(|l| l.running) {
                 continue;

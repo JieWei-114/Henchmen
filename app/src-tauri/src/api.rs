@@ -40,6 +40,44 @@ struct FolderAccess {
 struct Switch {
     id: String,
     agent: String,
+    /// Not after the work that goes on: it is stopped, and this one goes on with it.
+    #[serde(default)]
+    now: bool,
+}
+
+#[derive(Deserialize)]
+struct Say {
+    id: String,
+    text: String,
+    #[serde(default)]
+    pictures: Vec<String>,
+    #[serde(default)]
+    files: Vec<i64>,
+    now: bool,
+}
+
+#[derive(Deserialize)]
+struct Said {
+    id: String,
+    said: String,
+    /// None takes it away.
+    text: Option<String>,
+    #[serde(default)]
+    now: bool,
+}
+
+#[derive(Deserialize)]
+struct Answer {
+    id: String,
+    approval: String,
+    text: String,
+}
+
+#[derive(Deserialize)]
+struct Teach {
+    agent: String,
+    lesson: String,
+    why: String,
 }
 
 #[derive(Deserialize)]
@@ -267,7 +305,8 @@ pub async fn call(runtime: &Arc<Runtime>, name: &str, args: Value) -> Result<Val
             Ok(json!(runtime.create(&project, &agent)?))
         }
         "open" => {
-            let Snapshot { n, chat, items, running } = runtime.snapshot(&read::<Id>(args)?.id)?;
+            let Snapshot { n, chat, items, running, later } =
+                runtime.snapshot(&read::<Id>(args)?.id)?;
             let (access, _) = runtime.access(&chat.project)?;
             // the steps of a helper that is done are asked for when the user opens it
             let mut members = serde_json::Map::new();
@@ -281,8 +320,10 @@ pub async fn call(runtime: &Arc<Runtime>, name: &str, args: Value) -> Result<Val
                     members.insert(id, json!({ "n": n, "items": items, "running": running }));
                 }
             }
-            Ok(json!({ "n": n, "chat": chat, "items": items, "running": running, "access": access,
-                "members": members }))
+            Ok(
+                json!({ "n": n, "chat": chat, "items": items, "running": running, "later": later, "access": access,
+                "members": members }),
+            )
         }
         // pressed by the user; a page of the web only, never a file or another program
         "open_page" => {
@@ -306,8 +347,24 @@ pub async fn call(runtime: &Arc<Runtime>, name: &str, args: Value) -> Result<Val
         }
         "activity" => Ok(json!(runtime.activity(&read::<Words>(args)?.words)?)),
         "switch" => {
-            let Switch { id, agent } = read(args)?;
-            runtime.switch(&id, &agent).map(|()| Value::Null)
+            let Switch { id, agent, now } = read(args)?;
+            runtime.choose(&id, &agent, now).map(|()| Value::Null)
+        }
+        "say" => {
+            let Say { id, text, pictures, files, now } = read(args)?;
+            runtime.say(&id, &text, &pictures, &files, now).await.map(|()| Value::Null)
+        }
+        "said" => {
+            let Said { id, said, text, now } = read(args)?;
+            runtime.change_said(&id, &said, text.as_deref(), now).map(|()| Value::Null)
+        }
+        "answer" => {
+            let Answer { id, approval, text } = read(args)?;
+            runtime.answer(&id, &approval, &text, "You").map(|()| Value::Null)
+        }
+        "teach" => {
+            let Teach { agent, lesson, why } = read(args)?;
+            runtime.teach(&agent, &lesson, &why).map(|()| Value::Null)
         }
         "team" => {
             let Team { id, team } = read(args)?;
