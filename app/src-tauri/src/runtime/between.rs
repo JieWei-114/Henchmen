@@ -266,7 +266,7 @@ impl Runtime {
         self.tell_later(id);
     }
 
-    /// The messages that would be lost if Slave closed now, each chat in the user's words.
+    /// The messages that would be lost if Henchmen closed now, each chat in the user's words.
     pub(super) fn unsaid(&self) -> Vec<String> {
         let waiting: Vec<(String, usize)> =
             lock(&self.between).iter().map(|(id, b)| (id.clone(), b.said.len())).collect();

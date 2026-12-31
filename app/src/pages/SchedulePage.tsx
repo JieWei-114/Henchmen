@@ -125,7 +125,7 @@ function PlanFields({ plan, agents, teams, folders, onChange }: {
   );
 }
 
-/** Without what Slave writes into a plan by itself. */
+/** Without what Henchmen writes into a plan by itself. */
 const edited = (plans: Plan[]) => plans.map(({ last: _, error: __, round: ___, chat: ____, ...plan }) => plan);
 
 function Form({ plans, agents, teams, folders, onSave }: {
@@ -246,7 +246,7 @@ export function SchedulePage({ agents, chats, beat, run }: {
       <header>
         <PageTitle>Schedule</PageTitle>
         <p>
-          Work begins a new chat at its time; it reads by itself, and changes and commands wait there for your yes. A reminder only tells you. Slave has to be
+          Work begins a new chat at its time; it reads by itself, and changes and commands wait there for your yes. A reminder only tells you. Henchmen has to be
           open: what came while it was closed begins when you open it that day, and something set for once is never lost.
         </p>
       </header>

@@ -1,5 +1,5 @@
 //! Tools the user adds: programs that speak MCP, such as a browser or the documentation of
-//! libraries. Slave starts one beside each agent that uses it and stands between the two, so it is
+//! libraries. Henchmen starts one beside each agent that uses it and stands between the two, so it is
 //! the same for every agent: what would change something waits for the user's yes, and each use is
 //! shown in the chat. One that is off is not started, and takes no room in any conversation.
 
@@ -33,7 +33,7 @@ const LONGEST: u64 = 64 * 1024 * 1024;
 const QUEUE: usize = 64;
 /// Time to close what it opened, once nobody talks to it any more.
 const LAST: Duration = Duration::from_secs(2);
-/// What a program is told of Slave's surroundings: a key that is set there is not its business.
+/// What a program is told of Henchmen's surroundings: a key that is set there is not its business.
 const TOLD: [&str; 14] = [
     "HOME",
     "USER",
@@ -71,7 +71,7 @@ struct Program {
     child: Child,
     to: Option<ChildStdin>,
     lines: Input<ChildStdout>,
-    /// Ends it with all it started, also when Slave is closed.
+    /// Ends it with all it started, also when Henchmen is closed.
     _held: Held,
 }
 
@@ -227,7 +227,7 @@ impl Runtime {
                 1,
                 "initialize",
                 json!({ "protocolVersion": "2025-06-18", "capabilities": {},
-                "clientInfo": { "name": "Slave", "version": env!("CARGO_PKG_VERSION") } }),
+                "clientInfo": { "name": "Henchmen", "version": env!("CARGO_PKG_VERSION") } }),
             )
             .await?;
             ask(2, "tools/list", json!({})).await

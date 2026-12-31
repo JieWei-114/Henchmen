@@ -58,7 +58,7 @@ pub struct Now {
 const MOST: usize = 50;
 
 impl Plan {
-    /// Late when Slave was closed or the machine asleep; not on a later day. Times that were
+    /// Late when Henchmen was closed or the machine asleep; not on a later day. Times that were
     /// missed in between are not made up for.
     pub fn due(&self, now: &Now) -> bool {
         if !self.date.is_empty() {

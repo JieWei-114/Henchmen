@@ -4,8 +4,8 @@ use std::os::unix::fs::PermissionsExt;
 use std::sync::Arc;
 use std::time::Duration;
 
+use henchmen_core::runtime::{Runtime, Timing};
 use serde_json::json;
-use slave_core::runtime::{Runtime, Timing};
 
 /// Says which process it is and what it was given; "bad" makes it end.
 const EAR: &str = r#"#!/bin/sh

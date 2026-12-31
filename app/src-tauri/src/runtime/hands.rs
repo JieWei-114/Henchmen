@@ -93,7 +93,7 @@ impl Runtime {
             let names: Vec<_> = watches.iter().map(|w| &w.name).collect();
             if !names.is_empty() {
                 tools.push(json!({ "name": FOUND,
-                    "description": "What Slave collected by itself from the user's feeds, numbers and \
+                    "description": "What Henchmen collected by itself from the user's feeds, numbers and \
 pages, with the time each was first seen. The latest first.",
                     "inputSchema": { "type": "object", "required": ["watch"], "properties": {
                         "watch": { "type": "string", "enum": names },

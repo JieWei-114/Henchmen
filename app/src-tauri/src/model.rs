@@ -24,7 +24,7 @@ pub struct Wanted<'a> {
     pub model: &'a Path,
     pub port: u16,
     pub log: &'a Path,
-    /// With code beside it, which Slave put there itself.
+    /// With code beside it, which Henchmen put there itself.
     pub ours: bool,
     /// The program that shows it pictures too (mlx-vlm's). Slower to go on with a chat, so only
     /// where there are pictures: what was read is kept at fewer places.
@@ -58,7 +58,7 @@ impl Drop for Server {
     }
 }
 
-/// Ends the server when Slave is gone, however it went: its end of this pipe closes with it. The
+/// Ends the server when Henchmen is gone, however it went: its end of this pipe closes with it. The
 /// model must not stay behind and hold its memory.
 const GUARD: &str = r#"exec 3<&0
 "$@" 3<&- &

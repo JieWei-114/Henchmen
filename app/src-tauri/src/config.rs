@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-/// `config.json` in Slave's data folder. Everything in it is optional.
+/// `config.json` in Henchmen's data folder. Everything in it is optional.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Config {
@@ -43,7 +43,7 @@ pub struct Extra {
     /// The user is asked before it does what may change something: also when nothing is said.
     #[serde(default = "yes")]
     pub ask: bool,
-    /// It runs outside Slave's lock and can read closed folders: Chrome has a lock of its own and
+    /// It runs outside Henchmen's lock and can read closed folders: Chrome has a lock of its own and
     /// does not start in another.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub unlocked: bool,
@@ -144,7 +144,7 @@ impl Default for Voice {
     fn default() -> Self {
         Self {
             model: "mlx-community/Qwen3-ASR-1.7B-8bit".into(),
-            words: "Slave, Conduit, Claude, Codex, Qwen, commit, push, pull request, \
+            words: "Henchmen, Conduit, Claude, Codex, Qwen, commit, push, pull request, \
                     review, runtime"
                 .into(),
             reader: "Tingting".into(),
@@ -208,10 +208,10 @@ pub struct Agent {
     /// Of a service: where it is.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub address: String,
-    /// Of a service: its model takes pictures. Of a local model Slave sees it by itself.
+    /// Of a service: its model takes pictures. Of a local model Henchmen sees it by itself.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub sees: bool,
-    /// Slave's own only: the most tokens a conversation may take. More needs more memory.
+    /// Henchmen's own only: the most tokens a conversation may take. More needs more memory.
     #[serde(default = "default_context")]
     pub context: u64,
     /// Local only: think before each step. Better, and several times slower.
@@ -237,15 +237,15 @@ fn default_context() -> u64 {
 pub enum AgentKind {
     ClaudeCli,
     CodexAppServer,
-    /// Slave's own agent with a model on this machine, kept off the network.
+    /// Henchmen's own agent with a model on this machine, kept off the network.
     Local,
-    /// Slave's own agent with a model that someone else runs, at an address that speaks as
+    /// Henchmen's own agent with a model that someone else runs, at an address that speaks as
     /// OpenAI's does: Gemini, OpenRouter, Ollama and most others.
     Service,
 }
 
 impl AgentKind {
-    /// Slave's own agent: its conversation is a file here, and it has no network of its own.
+    /// Henchmen's own agent: its conversation is a file here, and it has no network of its own.
     pub fn own(self) -> bool {
         matches!(self, Self::Local | Self::Service)
     }

@@ -16,7 +16,7 @@ const WHAT: Record<DiskShare['what'], { name: string; about: string; again?: tru
   shared: { name: 'System files', about: 'What macOS and apps keep for all users.' },
   swap: { name: 'Memory that did not fit', about: 'Swap. It shrinks when apps close or after a restart.' },
   macos: { name: 'macOS', about: 'The system, its updates and what it starts from.' },
-  unseen: { name: 'Not visible to Slave', about: 'Folders macOS keeps closed, and snapshots.' },
+  unseen: { name: 'Not visible to Henchmen', about: 'Folders macOS keeps closed, and snapshots.' },
 };
 
 const FIRST = 12;
@@ -74,7 +74,7 @@ function Shares({ shares, copies, run }: { shares: DiskShare[]; copies: number; 
   return (
     <>
       <p>
-        <b>{size(again)}</b> of it can be made or fetched again. Slave only shows; it deletes nothing.
+        <b>{size(again)}</b> of it can be made or fetched again. Henchmen only shows; it deletes nothing.
         {copies >= 1024 ** 3 && ` ${size(copies)} is counted twice: copies of files that macOS keeps only once.`}
       </p>
       {shares.map((s) => {

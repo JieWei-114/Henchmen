@@ -1,5 +1,5 @@
 //! A lead and its helpers, through the real tool. This one program is the test, the tool (as
-//! Slave's own program is) and a stand-in for the Claude CLI that does what its message says.
+//! Henchmen's own program is) and a stand-in for the Claude CLI that does what its message says.
 
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
@@ -8,10 +8,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use henchmen_core::rules::Rule;
+use henchmen_core::runtime::{Event, Notice, Runtime, Timing};
+use henchmen_core::types::{Item, ItemKind, Spent, ToolStatus};
 use serde_json::{Value, json};
-use slave_core::rules::Rule;
-use slave_core::runtime::{Event, Notice, Runtime, Timing};
-use slave_core::types::{Item, ItemKind, Spent, ToolStatus};
 use tokio::sync::mpsc;
 
 static CROWDED: AtomicBool = AtomicBool::new(false);
@@ -122,8 +122,8 @@ fn agent(args: &[String]) {
             }
             "conduit" => {
                 let servers = config.unwrap_or("{}");
-                if servers.contains("slave_conduit") {
-                    let (names, told) = call(servers, "slave_conduit", rest, &json!({}));
+                if servers.contains("henchmen_conduit") {
+                    let (names, told) = call(servers, "henchmen_conduit", rest, &json!({}));
                     answer(&format!("{names}: {told} {}", args.join(" ").contains("k3y")));
                 } else {
                     answer("no Conduit");
@@ -617,7 +617,7 @@ async fn the_question_cannot_be_dressed_up_and_an_odd_answer_is_not_a_refusal() 
     assert!(asked == 0 && again.contains("5 of the 5"), "it may have been done: {again}");
 
     // asked yesterday, and allowed today: it counts today
-    let db = rusqlite::Connection::open(b.project.with_file_name("data/slave.db")).unwrap();
+    let db = rusqlite::Connection::open(b.project.with_file_name("data/henchmen.db")).unwrap();
     db.execute("UPDATE sends SET at = at - 86400000", []).unwrap();
     b.runtime.send(&b.lead, r#"use broker_order {"amount": 4}"#).unwrap();
     let asking = |n: &Notice| match &n.event {
@@ -1163,7 +1163,7 @@ async fn a_copy_has_no_closed_folder_and_no_way_out() {
     std::os::unix::fs::symlink(&outside, b.path("out")).unwrap();
     std::fs::create_dir(b.path("secret")).unwrap();
     std::fs::write(b.path("secret/x"), "").unwrap();
-    b.runtime.set_folder(&b.path("secret"), slave_core::runtime::desk::Access::None).unwrap();
+    b.runtime.set_folder(&b.path("secret"), henchmen_core::runtime::desk::Access::None).unwrap();
     let task = |text: &str| json!({"agent": "cheap", "task": text, "changes": true});
     let tasks = json!([task("write out/f"), task("see f installed/x secret/x")]);
 
@@ -1365,7 +1365,7 @@ fn extra() {
                 println!("{}", json!({ "jsonrpc": "2.0", "id": "r", "method": "roots/list" }));
                 let roots = lines.next().unwrap();
                 let settings = std::fs::read("../../config.json").is_ok();
-                let key = std::env::var("SLAVE_TEST_KEY").is_ok();
+                let key = std::env::var("HENCHMEN_TEST_KEY").is_ok();
                 let text = format!("{name} was done; settings {settings}, key {key}, {roots}");
                 json!({ "content": [{ "type": "text", "text": text }] })
             }
@@ -1398,7 +1398,7 @@ async fn a_tool_the_user_added_asks_before_it_changes_something_and_is_gone_when
     };
     assert_eq!(say(&mut b, "extra look", true).await.0, "no such tool");
     let program = std::env::current_exe().unwrap();
-    let tool = slave_core::config::Extra {
+    let tool = henchmen_core::config::Extra {
         id: "try".into(),
         name: "Try".into(),
         command: format!("'{}' extra", program.display()),
@@ -1474,7 +1474,7 @@ async fn a_tool_whose_agent_is_gone_right_after_the_stop_was_stopped_too() {
     let mut b = bench_with(Duration::ZERO);
     let program = std::env::current_exe().unwrap();
     let mut config = (*b.runtime.config()).clone();
-    config.tools = vec![slave_core::config::Extra {
+    config.tools = vec![henchmen_core::config::Extra {
         id: "try".into(),
         name: "Try".into(),
         command: format!("'{}' extra", program.display()),
@@ -1511,7 +1511,7 @@ async fn a_tool_whose_agent_is_gone_right_after_the_stop_was_stopped_too() {
 }
 
 fn main() {
-    slave_core::run_if_asked();
+    henchmen_core::run_if_asked();
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).is_some_and(|a| a == "agent") {
         return agent(&args);
@@ -1520,7 +1520,7 @@ fn main() {
         return extra();
     }
     // SAFETY: no other thread runs yet
-    unsafe { std::env::set_var("SLAVE_TEST_KEY", "k") };
+    unsafe { std::env::set_var("HENCHMEN_TEST_KEY", "k") };
     let runtime = tokio::runtime::Runtime::new().unwrap();
     macro_rules! run {
         ($($test:ident),*) => {$(

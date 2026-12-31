@@ -46,7 +46,7 @@ pub trait Adapter: Send {
     }
 }
 
-/// `options` are for Slave's own agent only. In an `exam` nobody answers: the agent runs commands by
+/// `options` are for Henchmen's own agent only. In an `exam` nobody answers: the agent runs commands by
 /// itself, in a lock without network that lets it write in the project only.
 pub fn adapter(
     agent: &Agent,

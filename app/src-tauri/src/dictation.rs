@@ -1,4 +1,4 @@
-//! Slave in any app: shortcuts that work everywhere, to speak (the words are typed where the
+//! Henchmen in any app: shortcuts that work everywhere, to speak (the words are typed where the
 //! cursor is), to have the selected text read aloud, and to bring it into a chat. A small window
 //! shows what goes on, and does the recording (src/pill/Pill.tsx).
 
@@ -12,9 +12,9 @@ use core_foundation::dictionary::{CFDictionary, CFDictionaryRef};
 use core_foundation::string::{CFString, CFStringRef};
 use core_graphics::event::{CGEvent, CGEventFlags, CGEventTapLocation};
 use core_graphics::event_source::{CGEventSource, CGEventSourceStateID};
+use henchmen_core::config::Voice;
 use objc2_app_kit::{NSPasteboard, NSPasteboardItem, NSPasteboardTypeString, NSPasteboardWriting};
 use objc2_foundation::NSArray;
-use slave_core::config::Voice;
 use tauri::{AppHandle, Emitter, LogicalPosition, Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
@@ -41,7 +41,7 @@ pub fn listen(app: &AppHandle, voice: &Voice) -> Result<(), String> {
     }
     if app.get_webview_window(PILL).is_none() {
         WebviewWindowBuilder::new(app, PILL, WebviewUrl::App("pill.html".into()))
-            .title("Slave listens")
+            .title("Henchmen listens")
             .inner_size(WIDTH, HEIGHT)
             .resizable(false)
             .decorations(false)
@@ -96,7 +96,7 @@ fn with_selected(app: &AppHandle, then: fn(&AppHandle, Selected)) {
     std::thread::spawn(move || {
         let selected = match may_type(true) {
             true => selected().ok_or("Nothing is selected"),
-            false => Err("Allow Slave in System Settings, Privacy & Security, Accessibility"),
+            false => Err("Allow Henchmen in System Settings, Privacy & Security, Accessibility"),
         };
         let (text, error) = match selected {
             Ok(text) => (text.chars().take(MOST).collect(), None),
@@ -220,7 +220,7 @@ pub async fn dictating(app: AppHandle, on: bool, shown: bool) -> Result<(), Stri
     }
 }
 
-/// Whether macOS lets Slave type in other apps; with `ask` it asks the user.
+/// Whether macOS lets Henchmen type in other apps; with `ask` it asks the user.
 #[tauri::command]
 pub fn may_type(ask: bool) -> bool {
     let options = CFDictionary::from_CFType_pairs(&[(

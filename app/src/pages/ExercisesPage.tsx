@@ -168,7 +168,7 @@ export function ExercisesPage({ agents, rules, beat, run }: {
         <PageTitle>Tests</PageTitle>
         <p>
           Shows which agent is good at which work; nothing about the agents changes. Each works in a fresh copy of the
-          files, off the network, and Slave checks the result. It uses your plans like any other work.
+          files, off the network, and Henchmen checks the result. It uses your plans like any other work.
         </p>
       </header>
       <section className="card">

@@ -16,7 +16,7 @@ use super::connect::without_key;
 
 /// The header by which the relay knows its own agent: whoever else is on this Mac must not spend
 /// the user's money.
-pub const PASS: &str = "x-slave-pass";
+pub const PASS: &str = "x-henchmen-pass";
 
 pub struct Relay {
     pub port: u16,

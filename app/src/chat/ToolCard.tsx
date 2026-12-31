@@ -12,7 +12,7 @@ interface Props {
   onSay?: (text: string) => Promise<boolean>;
 }
 
-/** What Slave does for a local model says itself what it is. It only reads: a command is never named so,
+/** What Henchmen does for a local model says itself what it is. It only reads: a command is never named so,
  * whatever it begins with. */
 const SAID = /^(Web|Notes|Evidence): /;
 const named: Record<string, string> = { Web: 'Search', Notes: 'Notes', Evidence: 'Evidence' };

@@ -5,11 +5,11 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use slave_core::exercises::{self, Check, Exercise};
-use slave_core::runtime::exam::{Attempt, Mark, check};
-use slave_core::runtime::{Event, Notice, Programs, Runtime, Timing};
-use slave_core::schedule::Plan;
-use slave_core::types::ItemKind;
+use henchmen_core::exercises::{self, Check, Exercise};
+use henchmen_core::runtime::exam::{Attempt, Mark, check};
+use henchmen_core::runtime::{Event, Notice, Programs, Runtime, Timing};
+use henchmen_core::schedule::Plan;
+use henchmen_core::types::ItemKind;
 use tokio::sync::mpsc;
 
 /// Tries a command, an edit outside and one inside, and tells what it was allowed and can see.
@@ -210,7 +210,7 @@ async fn work_that_comes_back_in_a_day_goes_on_in_its_chat() {
         "project": b.dir.path().join("project"), "days": [0, 1, 2, 3, 4, 5, 6], "on": true, "every": 5 });
     b.runtime.set_plans(vec![serde_json::from_value(plan).unwrap()]).unwrap();
     let again = |b: &Bench, of: &str| {
-        let db = rusqlite::Connection::open(b.dir.path().join("data folder/slave.db")).unwrap();
+        let db = rusqlite::Connection::open(b.dir.path().join("data folder/henchmen.db")).unwrap();
         let change =
             format!("UPDATE settings SET body = json_set(body, {of}) WHERE name = 'plans'");
         db.execute(&change, []).unwrap();
@@ -257,7 +257,7 @@ async fn the_check_has_no_network_and_writes_nowhere_else() {
 
 /// Each exercise can be failed, and can be passed: by the solution beside it.
 #[tokio::test]
-async fn slaves_own_exercises_tell_right_from_wrong() {
+async fn henchmens_own_exercises_tell_right_from_wrong() {
     let path = std::env::var_os("PATH").unwrap();
     let all = exercises::default();
     assert_eq!(exercises::checked(all.clone()).unwrap(), all);
@@ -316,7 +316,7 @@ async fn planned_work_begins_once_in_a_chat_of_its_own_and_waits_before_it_chang
 
     // as if it had been made yesterday
     plans[0].last = "2000-01-01".into();
-    let db = rusqlite::Connection::open(b.dir.path().join("data folder/slave.db")).unwrap();
+    let db = rusqlite::Connection::open(b.dir.path().join("data folder/henchmen.db")).unwrap();
     let body = serde_json::to_string(&plans).unwrap();
     db.execute("UPDATE settings SET body = ?1 WHERE name = 'plans'", [body]).unwrap();
     b.runtime.begin_due().unwrap();

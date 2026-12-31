@@ -195,7 +195,7 @@ fn text(e: impl std::fmt::Display) -> String {
 
 /// The last one `open` brings the data to.
 const VERSION: i64 = 8;
-/// The folder of the copies from before a change. No agent may read it, as `slave.db` itself.
+/// The folder of the copies from before a change. No agent may read it, as `henchmen.db` itself.
 pub const BEFORE: &str = "before";
 /// How many of them are kept.
 const COPIES: usize = 3;
@@ -253,7 +253,7 @@ impl Store {
         let before: i64 =
             db.pragma_query_value(None, "user_version", |row| row.get(0)).map_err(text)?;
         if before > VERSION {
-            return Err("Its data was written by a newer Slave, which this one cannot read. Open the newer one, or install it again.".into());
+            return Err("Its data was written by a newer Henchmen, which this one cannot read. Open the newer one, or install it again.".into());
         }
         let used: bool = db
             .query_row("SELECT EXISTS (SELECT 1 FROM sqlite_schema)", [], |row| row.get(0))
@@ -540,7 +540,7 @@ impl Store {
         rows.map_err(text)?.map(|row| row.map_err(text)).collect()
     }
 
-    /// Slave was closed while these were on their way: whether they arrived is not known. Those
+    /// Henchmen was closed while these were on their way: whether they arrived is not known. Those
     /// that still waited for a yes were not sent.
     pub fn close_sends(&self) -> Result<()> {
         self.0
@@ -1044,7 +1044,7 @@ mod tests {
     #[test]
     fn words_are_found_in_any_language_and_as_they_are() {
         let dir = tempfile::tempdir().unwrap();
-        let store = Store::open(&dir.path().join("slave.db")).unwrap();
+        let store = Store::open(&dir.path().join("henchmen.db")).unwrap();
         store
             .0
             .execute_batch(
@@ -1069,7 +1069,7 @@ mod tests {
     #[test]
     fn what_was_used_is_kept_by_day_when_the_chat_is_gone() {
         let dir = tempfile::tempdir().unwrap();
-        let store = Store::open(&dir.path().join("slave.db")).unwrap();
+        let store = Store::open(&dir.path().join("henchmen.db")).unwrap();
         store.0.execute_batch("INSERT INTO chats (id, title, project, agent, updated_at) VALUES ('a', '', '/p', 'x', 1)").unwrap();
         let more = Spent { fresh: 1, cached: 2, written: 3 };
         store.add_spent("a", "x", more).unwrap();
@@ -1084,9 +1084,9 @@ mod tests {
     }
 
     #[test]
-    fn the_data_is_copied_before_it_is_changed_and_that_of_a_newer_slave_is_left_alone() {
+    fn the_data_is_copied_before_it_is_changed_and_that_of_a_newer_henchmen_is_left_alone() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("slave.db");
+        let path = dir.path().join("henchmen.db");
         let copies = || {
             let files = std::fs::read_dir(dir.path().join(BEFORE)).into_iter().flatten();
             let mut all: Vec<_> = files.map(|e| e.unwrap().path()).collect();
@@ -1119,14 +1119,14 @@ mod tests {
         let db = Connection::open(&path).unwrap();
         db.pragma_update(None, "user_version", VERSION + 1).unwrap();
         drop(db);
-        assert!(Store::open(&path).err().unwrap().contains("newer Slave"));
+        assert!(Store::open(&path).err().unwrap().contains("newer Henchmen"));
         assert_eq!(copies().len(), 3);
     }
 
     #[test]
     fn chats_from_before_agents_could_change_keep_their_session() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("slave.db");
+        let path = dir.path().join("henchmen.db");
         let old = Connection::open(&path).unwrap();
         old.execute_batch(
             "CREATE TABLE chats (id TEXT PRIMARY KEY, title TEXT NOT NULL, project TEXT NOT NULL,

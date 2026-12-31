@@ -82,7 +82,7 @@ export function ConduitPage({ run }: { run: Run }) {
             )}
             {!config.conduit.on && <p className="wrong">Agents may not use it yet: choose Yes below, then Save.</p>}
             <div className="line">
-              <span>Slave keeps the token. The agents never see it.</span>
+              <span>Henchmen keeps the token. The agents never see it.</span>
               <Drop what="the token" label="Remove the token" onDrop={() => void keep('')} />
             </div>
           </>
@@ -94,7 +94,7 @@ export function ConduitPage({ run }: { run: Run }) {
             </p>
             <ol className="phone-steps">
               <li>Open Conduit. Go to AI, then Rules, and scroll to Tokens.</li>
-              <li>Write Slave as the name, leave &quot;Every tool&quot;, and press Make.</li>
+              <li>Write Henchmen as the name, leave &quot;Every tool&quot;, and press Make.</li>
               <li>Press Copy. It is shown only once; if you miss it, press Replace there for a new one.</li>
               <li>Paste it here and press Keep. Then choose Yes below, and Save.</li>
             </ol>

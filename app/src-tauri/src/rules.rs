@@ -1,4 +1,4 @@
-//! Who does what, as the user decided it. Slave itself keeps to it: which agent is asked first,
+//! Who does what, as the user decided it. Henchmen itself keeps to it: which agent is asked first,
 //! who takes over when that one fails, and who checks the result.
 
 use serde::{Deserialize, Serialize};

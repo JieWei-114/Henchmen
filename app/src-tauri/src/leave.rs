@@ -1,5 +1,5 @@
 //! Quit as macOS asks for it: from the Dock, at logout, from another program. The window library
-//! takes no part in that, so Slave would end without a question.
+//! takes no part in that, so Henchmen would end without a question.
 
 use std::sync::OnceLock;
 
@@ -10,7 +10,7 @@ use tauri::{AppHandle, Manager};
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
 
-/// From now on macOS asks before it ends Slave. Called once, when the app has its delegate.
+/// From now on macOS asks before it ends Henchmen. Called once, when the app has its delegate.
 pub fn ask_first(app: &AppHandle) -> Result<(), &'static str> {
     let main = MainThreadMarker::new().ok_or("not on the main thread")?;
     let delegate = NSApplication::sharedApplication(main).delegate().ok_or("no delegate")?;

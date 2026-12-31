@@ -1,4 +1,4 @@
-//! Pages, feeds and numbers Slave looks at again and again by itself. That costs no tokens: an
+//! Pages, feeds and numbers Henchmen looks at again and again by itself. That costs no tokens: an
 //! agent is only called when there is something new, or a number has gone where the user said.
 
 use std::collections::BTreeMap;
@@ -85,7 +85,7 @@ pub struct Work {
     pub gap: u32,
 }
 
-/// What Slave itself keeps of a watch.
+/// What Henchmen itself keeps of a watch.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct State {

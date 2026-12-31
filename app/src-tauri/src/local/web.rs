@@ -1,4 +1,4 @@
-//! The web and the user's notes for a local agent, which has no network: Slave looks things up for
+//! The web and the user's notes for a local agent, which has no network: Henchmen looks things up for
 //! it, by Conduit. Here is what
 //! holds whatever the model does: it opens only addresses it was given, and an answer's quotes are
 //! looked up on their pages before it is the last word.
@@ -35,9 +35,9 @@ when, where pages disagree, and what you did not find.\n\
 - End with the evidence, one line for each number, the quote copied exactly as web_read gave it, 5 to 25 \
 words in the page's own language:\n\
 [1] \"exact words from the page\" https://address\n\
-Slave looks up every quote on its page.";
+Henchmen looks up every quote on its page.";
 
-pub const NO_QUOTES: &str = "(Slave: the answer names no evidence. Write the whole answer again, with \
+pub const NO_QUOTES: &str = "(Henchmen: the answer names no evidence. Write the whole answer again, with \
 [1] after each fact from the web, and at the end a line for each number: [1] \"exact words copied from \
 the page\" https://address. Leave out what no page you read says.)";
 
@@ -221,7 +221,7 @@ pub fn verdict(found: &Value) -> (usize, Vec<Value>, String) {
 }
 
 pub fn faults(wrong: &[Value], numbers: &[String]) -> String {
-    let mut told = String::from("(Slave looked up every quote and number.");
+    let mut told = String::from("(Henchmen looked up every quote and number.");
     if !wrong.is_empty() {
         told.push_str(" These quotes do not stand on their pages:");
         for q in wrong {

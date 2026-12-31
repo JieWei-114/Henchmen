@@ -20,7 +20,7 @@ export function Alerts({ run }: { run: (work: () => Promise<unknown>) => Promise
   }, [can, run]);
   if (!can) {
     return /iPhone|iPad/.test(navigator.userAgent) ? (
-      <p className="quiet small">For notifications: Share, Add to Home Screen. Then open Slave from there, and pair it once more.</p>
+      <p className="quiet small">For notifications: Share, Add to Home Screen. Then open Henchmen from there, and pair it once more.</p>
     ) : null;
   }
   if (on === null) return null;
@@ -36,7 +36,7 @@ export function Alerts({ run }: { run: (work: () => Promise<unknown>) => Promise
         return setOn(false);
       }
       if ((await Notification.requestPermission()) !== 'granted') {
-        throw new Error('Notifications are not allowed for Slave. Change it in the settings of this phone.');
+        throw new Error('Notifications are not allowed for Henchmen. Change it in the settings of this phone.');
       }
       await navigator.serviceWorker.ready;
       // one made for another Mac does not work with this one

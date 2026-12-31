@@ -233,7 +233,7 @@ impl Copy {
         let finished = self.change();
         let left = finished.as_ref().is_ok_and(|f| !f.left.is_empty());
         if finished.is_err() || left {
-            // on a full disk without the mark: then it is there until Slave starts again
+            // on a full disk without the mark: then it is there until Henchmen starts again
             let _ = std::fs::write(self.home.join(KEPT), "");
             self.kept = true;
         }
@@ -341,7 +341,7 @@ pub fn take(
     // looks at every part first, and writes nothing if one does not fit
     let mut apply = repo.on(&repo.root, &home);
     said(apply.args(["apply", "--whitespace=nowarn"]).arg(&patch).output())?;
-    // it is in the folder: without the mark it can be undone until Slave starts again
+    // it is in the folder: without the mark it can be undone until Henchmen starts again
     let _ = std::fs::write(home.join(TAKEN), "");
     Ok(Taken::Yes(Some(Trees { before: now, after: merged.trim().into() })))
 }
@@ -350,7 +350,7 @@ pub fn forget(copies: &Path, id: &str) {
     let _ = std::fs::remove_dir_all(copies.join(id));
 }
 
-/// What a Slave that was closed in the middle of the work left behind.
+/// What a Henchmen that was closed in the middle of the work left behind.
 pub fn left(copies: &Path) -> Vec<PathBuf> {
     let homes = std::fs::read_dir(copies).into_iter().flatten().flatten().map(|home| home.path());
     let old = |home: &Path| {

@@ -4,8 +4,8 @@ use std::os::unix::fs::PermissionsExt;
 use std::sync::Arc;
 use std::time::Duration;
 
+use henchmen_core::runtime::{Event, Notice, Runtime, Timing};
 use serde_json::{Value, json};
-use slave_core::runtime::{Event, Notice, Runtime, Timing};
 use tokio::sync::mpsc;
 
 /// Its last argument is the job. A model whose folder is called "better" does the exam well.
@@ -131,7 +131,7 @@ async fn a_changed_model_is_used_only_after_it_did_better_and_what_was_given_is_
     let remove = |id: &str| json!({ "do": "remove", "what": "model", "id": id });
     assert!(b.call(remove(&new)).await.unwrap_err().contains("an agent uses it"));
     assert!(b.call(remove(&old)).await.unwrap_err().contains("New came from it"));
-    let mut config = slave_core::config::Config::clone(&b.runtime.config());
+    let mut config = henchmen_core::config::Config::clone(&b.runtime.config());
     config.agents.pop();
     b.runtime.set_config(config).unwrap();
     b.call(remove(&new)).await.unwrap();
@@ -228,7 +228,7 @@ echo '{"kind":"error","text":"too little memory"}'; exit 1"#;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn closing_slave_names_what_is_trained_and_lets_it_put_down_a_checkpoint() {
+async fn closing_henchmen_names_what_is_trained_and_lets_it_put_down_a_checkpoint() {
     let mut b = bench();
     assert!(b.runtime.goes_on().unwrap().is_empty());
     let model = b.given().await;
@@ -262,7 +262,7 @@ async fn setting_up_can_be_stopped() {
 }
 
 #[tokio::test]
-async fn a_run_cut_off_by_closing_slave_says_so() {
+async fn a_run_cut_off_by_closing_henchmen_says_so() {
     let mut b = bench();
     let model = b.given().await;
     let set = b.set("examples", json!({ "text": "a" })).await;
@@ -271,11 +271,11 @@ async fn a_run_cut_off_by_closing_slave_says_so() {
     b.call(train).await.unwrap();
     b.until(|s| s["job"]["progress"]["step"] == 1).await;
     // as if it had been killed: what it kept says that the run goes on
-    let kept = b.dir.path().join("data/slave.db");
+    let kept = b.dir.path().join("data/henchmen.db");
     let copy = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(copy.path().join("data")).unwrap();
     let from = rusqlite::Connection::open(&kept).unwrap();
-    let to = copy.path().join("data/slave.db").display().to_string();
+    let to = copy.path().join("data/henchmen.db").display().to_string();
     from.execute("VACUUM INTO ?1", [to]).unwrap();
     b.runtime.shutdown();
     let models = copy.path().join("data/studio/models");
@@ -287,7 +287,7 @@ async fn a_run_cut_off_by_closing_slave_says_so() {
 
     let state = runtime.studio().unwrap();
     assert_eq!(state["runs"][0]["state"], "stopped");
-    assert!(state["runs"][0]["problem"].as_str().unwrap().contains("Slave was closed"));
+    assert!(state["runs"][0]["problem"].as_str().unwrap().contains("Henchmen was closed"));
     let left: Vec<_> = std::fs::read_dir(models).unwrap().map(|e| e.unwrap().file_name()).collect();
     assert_eq!(left, ["a"], "what was half made is gone, what is finished stays");
 }

@@ -1,5 +1,5 @@
 //! Codex's own CLI, through its app server (JSON-RPC, one message a line). It signs in by itself;
-//! Slave never sees the account.
+//! Henchmen never sees the account.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -15,7 +15,7 @@ use crate::runtime::team::SERVER;
 use crate::types::{Action, Item, ItemKind, Limit, Spent, Step, Tool, ToolStatus, Usage};
 
 /// Our name for what Codex may reach.
-const PROFILE: &str = "slave";
+const PROFILE: &str = "henchmen";
 const OPEN: &str =
     "This Codex does not keep closed folders closed, so it got no work. Update Codex.";
 const INITIALIZE: u64 = 1;
@@ -52,7 +52,7 @@ pub struct Codex {
 }
 
 /// The arguments that leave out the tool servers of the user's own Codex settings: like the hooks
-/// and plugins, they would act outside what Slave asks about.
+/// and plugins, they would act outside what Henchmen asks about.
 pub async fn without_servers(
     program: &str,
     path: &std::ffi::OsStr,
@@ -82,7 +82,7 @@ fn servers_off(list: &Value) -> Result<Vec<String>, String> {
     let off = names.map(|name| {
         // a setting is named by its path, which a dot would split
         if name.is_empty() || name.contains(['.', '=', '"']) {
-            return Err(format!("Codex has a tool server Slave cannot turn off: \"{name}\""));
+            return Err(format!("Codex has a tool server Henchmen cannot turn off: \"{name}\""));
         }
         Ok(["-c".to_owned(), format!("mcp_servers.{name}.enabled=false")])
     });
@@ -247,7 +247,7 @@ impl Codex {
                     .collect();
                 (Action::Edit, all.join(", "), Some(diffs))
             }
-            // Slave shows its helpers itself
+            // Henchmen shows its helpers itself
             "mcpToolCall"
                 if item["server"] == SERVER
                     || item["server"] == hands::SERVER
@@ -338,7 +338,7 @@ impl Codex {
         };
         let Some(mut tool) = tool else {
             return vec![Step::Write(json!({ "id": line["id"], "error": {
-                "code": -32601, "message": "not supported by Slave"
+                "code": -32601, "message": "not supported by Henchmen"
             }}))];
         };
         let approval = format!("codex-{}", line["id"]);
@@ -392,7 +392,7 @@ fn input(text: &str, pictures: &[Picture]) -> Value {
 
 impl Adapter for Codex {
     fn args(&self, _resume: Option<&str>) -> Vec<String> {
-        // the user's hooks, apps and plugins would act outside what Slave asks about
+        // the user's hooks, apps and plugins would act outside what Henchmen asks about
         ["app-server", "--disable", "hooks", "--disable", "apps", "--disable", "plugins"]
             .map(Into::into)
             .into()
@@ -400,7 +400,7 @@ impl Adapter for Codex {
 
     fn start(&mut self) -> Vec<Step> {
         vec![Step::Write(json!({ "id": INITIALIZE, "method": "initialize", "params": {
-            "clientInfo": { "name": "slave", "title": "Slave", "version": env!("CARGO_PKG_VERSION") },
+            "clientInfo": { "name": "henchmen", "title": "Henchmen", "version": env!("CARGO_PKG_VERSION") },
             "capabilities": null
         }}))]
     }

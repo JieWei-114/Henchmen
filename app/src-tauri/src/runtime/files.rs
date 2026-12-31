@@ -1,5 +1,5 @@
 //! Files the user gives to a chat. Conduit keeps and reads them, once, for that chat alone until
-//! the user puts one into their knowledge there; Slave holds one only until Conduit has it. What
+//! the user puts one into their knowledge there; Henchmen holds one only until Conduit has it. What
 //! is in them goes along with the message, so any agent can use them, a local one too.
 
 use std::collections::HashSet;
@@ -30,7 +30,7 @@ const ROOM_LOCAL: usize = 8_000;
 /// Where a file that was given stands.
 #[derive(Serialize)]
 pub struct Given {
-    /// `waiting` (Conduit is not open), `key` (Slave has none), `reading`, `ready` or `error`.
+    /// `waiting` (Conduit is not open), `key` (Henchmen has none), `reading`, `ready` or `error`.
     state: &'static str,
     problem: Option<String>,
     file: Option<ChatFile>,
@@ -47,7 +47,7 @@ enum Failed {
 impl Failed {
     fn text(self) -> String {
         match self {
-            Self::NoKey => "Slave has no key for Conduit yet, which reads the files".into(),
+            Self::NoKey => "Henchmen has no key for Conduit yet, which reads the files".into(),
             Self::Closed => "Conduit is not open: it reads the files. Open it, then send".into(),
             Self::Said(text) => text,
         }
@@ -108,7 +108,7 @@ impl Runtime {
         to.write_all(&data).map_err(failed)
     }
 
-    /// One call to Conduit about files, with Slave's key.
+    /// One call to Conduit about files, with Henchmen's key.
     async fn files_call(
         &self,
         method: Method,
@@ -151,7 +151,7 @@ impl Runtime {
             .and_then(|body| serde_json::from_slice(&body).ok())
             .unwrap_or_default();
         match (status, answer["error"].as_str()) {
-            (401, _) => Err(Failed::Said("Conduit does not take Slave's key any more".into())),
+            (401, _) => Err(Failed::Said("Conduit does not take Henchmen's key any more".into())),
             (404 | 405, _) => Err(Failed::Said("this Conduit is too old for files".into())),
             (_, Some(error)) => Err(Failed::Said(error.into())),
             (200, None) => Ok(answer["value"].clone()),

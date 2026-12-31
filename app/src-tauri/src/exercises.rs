@@ -74,8 +74,8 @@ pub fn default() -> Vec<Exercise> {
         work: "Reading many files, finding things".into(),
         name: name.into(),
         task: task.into(),
-        folder: "~/Desktop/Vey/Slave".into(),
-        at: "old-slave".into(),
+        folder: "~/Desktop/Vey/Henchmen".into(),
+        at: "871e76c8fb75ba205c07fff1c900d44848bc424b".into(),
         files: BTreeMap::new(),
         hidden: vec![],
         tests: BTreeMap::new(),
@@ -89,7 +89,7 @@ pub fn default() -> Vec<Exercise> {
     let mut all = vec![
         read(
             "limits",
-            "Five limits in the old Slave",
+            "Five limits in the first version",
             "Look in backend/. Find these numbers: (1) up to how many memories all of them are \
 given to the model instead of being searched; (2) how many redirects are followed when a page is \
 read without an outside service; (3) the most characters it speaks at once; (4) how many messages \

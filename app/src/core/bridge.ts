@@ -140,7 +140,7 @@ export const desktop = {
     window.addEventListener(name, take);
     return () => window.removeEventListener(name, take);
   },
-  /** `on`: Escape is for Slave now. `shown`: the small window stays. */
+  /** `on`: Escape is for Henchmen now. `shown`: the small window stays. */
   dictating: (on: boolean, shown: boolean) => invoke<null>('dictating', { on, shown }),
   /** Types it where the cursor is; false if it could only be copied. */
   writeHere: (text: string) => invoke<boolean>('write_here', { text }),

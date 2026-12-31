@@ -111,7 +111,7 @@ impl Runtime {
             reqwest::redirect::Policy::none()
         };
         let http = reqwest::Client::builder().redirect(policy).timeout(PATIENCE);
-        let http = http.user_agent("Slave").build().map_err(|e| e.to_string())?;
+        let http = http.user_agent("Henchmen").build().map_err(|e| e.to_string())?;
         let mut request = http.get(url);
         for (name, value) in &headers {
             request = request.header(name, value);
@@ -299,7 +299,7 @@ impl Runtime {
         let left =
             if from > 0 { format!("\n({from} older ones are left out.)") } else { String::new() };
         let told = format!(
-            "{}\n\nWhat Slave found for \"{}\":\n{}{left}",
+            "{}\n\nWhat Henchmen found for \"{}\":\n{}{left}",
             work.text,
             watch.name,
             as_data(&watch.url, text.trim_end())

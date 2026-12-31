@@ -24,7 +24,7 @@ export async function record(onLevel: (level: number) => void): Promise<Recordin
   } catch (e) {
     const name = e instanceof DOMException ? e.name : '';
     if (name === 'NotFoundError') throw 'No microphone was found.';
-    throw 'Slave may not use the microphone. Allow it in System Settings, Privacy & Security, Microphone.';
+    throw 'Henchmen may not use the microphone. Allow it in System Settings, Privacy & Security, Microphone.';
   }
   const audio = new AudioContext();
   const pieces: Float32Array[] = [];

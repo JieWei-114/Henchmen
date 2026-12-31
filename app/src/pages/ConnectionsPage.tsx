@@ -313,7 +313,7 @@ export function ConnectionsPage({ beat, run, onOpen }: { beat: number; run: Run;
         <PageTitle>Connections</PageTitle>
         <p>
           Services outside that agents may use: a broker, a shop, a server of yours. You say what can be asked and how far
-          it may go; Slave keeps to that whatever an agent wants. Give one to an agent under Team, Agents.
+          it may go; Henchmen keeps to that whatever an agent wants. Give one to an agent under Team, Agents.
         </p>
       </header>
       {all && (

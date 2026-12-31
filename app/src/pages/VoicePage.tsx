@@ -81,7 +81,7 @@ function Form({ config, readers, onSave }: { config: Config; readers: Reader[]; 
         {desktop.here && !may && (
           <div className="setting">
             <span>
-              <b>macOS does not let Slave do this yet</b>
+              <b>macOS does not let Henchmen do this yet</b>
               <small>Needed to type and to see what is selected. Without it, your words go to the clipboard</small>
             </span>
             <button onClick={() => void desktop.mayType(true).then(setMay)}>Allow</button>

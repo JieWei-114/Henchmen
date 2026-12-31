@@ -1,5 +1,5 @@
 """Writes down what is said. Each line in: {"sound": base64 of 16 kHz mono PCM16, "words": names to
-expect}. Each line out: {"text"} or {"error"}. Ends when Slave does: its end of the pipe closes."""
+expect}. Each line out: {"text"} or {"error"}. Ends when Henchmen does: its end of the pipe closes."""
 
 import base64
 import json

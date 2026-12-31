@@ -51,7 +51,7 @@ pub fn checked(commands: Vec<Command>) -> Result<Vec<Command>, String> {
             return Err("a command needs a name of one word".into());
         }
         if OWN.contains(&name.as_str()) {
-            return Err(format!("/{name} is one of Slave's own"));
+            return Err(format!("/{name} is one of Henchmen's own"));
         }
         if text.is_empty() {
             return Err(format!("/{name} says nothing"));

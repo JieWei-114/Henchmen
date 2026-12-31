@@ -376,7 +376,7 @@ impl Runtime {
         Ok(plans)
     }
 
-    /// Looks at the clock for as long as Slave runs.
+    /// Looks at the clock for as long as Henchmen runs.
     pub async fn keep_time(runtime: Weak<Self>) {
         while let Some(runtime) = runtime.upgrade() {
             if let Err(e) = runtime.begin_due() {

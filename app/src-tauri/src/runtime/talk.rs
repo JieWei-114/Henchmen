@@ -1,6 +1,6 @@
 //! A discussion: several agents answer the same question on their own, then read each other's
 //! answers and argue, and the chat's agent writes the conclusion. The answers are passed on without
-//! names, and each is scored by the others: who wrote it must not decide what it is worth. Slave leads it, not an agent, so
+//! names, and each is scored by the others: who wrote it must not decide what it is worth. Henchmen leads it, not an agent, so
 //! nobody has seen another's answer before giving their own.
 //!
 //! Or the user has another of their chats asked, whose agent knows what was said there, and this

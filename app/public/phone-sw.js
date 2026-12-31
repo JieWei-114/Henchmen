@@ -1,4 +1,4 @@
-// Shows what the Mac tells, also while Slave is closed on the phone.
+// Shows what the Mac tells, also while Henchmen is closed on the phone.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 
@@ -11,7 +11,7 @@ self.addEventListener('push', (e) => {
   }
   const { title, body, chat } = news;
   e.waitUntil(
-    self.registration.showNotification(title || 'Slave', { body: body || 'Something is new', tag: chat || 'slave', icon: '/phone-icon.png', data: chat }),
+    self.registration.showNotification(title || 'Henchmen', { body: body || 'Something is new', tag: chat || 'henchmen', icon: '/phone-icon.png', data: chat }),
   );
 });
 

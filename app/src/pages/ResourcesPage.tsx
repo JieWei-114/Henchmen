@@ -15,7 +15,7 @@ export function ResourcesPage({ run }: { run: Run }) {
   const [by, setBy] = useState<By>('memory');
   const [turned, setTurned] = useState(false);
   const [kind, setKind] = useState<Group['kind'] | ''>('');
-  const [open, setOpen] = useState<Set<string>>(new Set(['ai Claude Code', "ai Slave's agents"]));
+  const [open, setOpen] = useState<Set<string>>(new Set(['ai Claude Code', "ai Henchmen's agents"]));
   const [freed, setFreed] = useState<number | null>(null);
 
   // one look after the other, and none while nobody sees it
@@ -75,7 +75,7 @@ export function ResourcesPage({ run }: { run: Run }) {
           {memory.swap > memory.total / 4 && ' That makes everything slow: close what you do not need.'}
         </p>
         <div className="line">
-          <span>{freed === null ? 'Agents and models of Slave that rest now' : freed ? `Ended ${freed}` : 'Nothing was resting'}</span>
+          <span>{freed === null ? 'Agents and models of Henchmen that rest now' : freed ? `Ended ${freed}` : 'Nothing was resting'}</span>
           <button
             title="Their chats stay, and go on with your next message"
             onClick={() =>

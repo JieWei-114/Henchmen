@@ -410,8 +410,8 @@ export function App() {
           />
         ) : (
           <div className="empty">
-            <h1>Slave</h1>
-            <p>Open a folder to begin. An agent reads in it by itself, and writes and runs only what you allow.</p>
+            <h1>Henchmen</h1>
+            <p>Every mastermind needs some. Open a folder to begin: they read in it by themselves, and write and run only what you allow.</p>
             <button className="primary" onClick={() => create()}>
               Open folder
             </button>

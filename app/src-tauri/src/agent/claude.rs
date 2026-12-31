@@ -1,4 +1,4 @@
-//! Claude Code's own CLI, in its stream-json mode. It signs in by itself; Slave never sees the
+//! Claude Code's own CLI, in its stream-json mode. It signs in by itself; Henchmen never sees the
 //! account.
 
 use std::collections::{HashMap, HashSet};
@@ -55,7 +55,7 @@ pub fn settings_refused(project: &Path) -> Option<String> {
     (!others.is_empty()).then(|| format!("it sets {}", tail(&others.join(", "))))
 }
 
-/// Rules that open nothing Slave would ask for.
+/// Rules that open nothing Henchmen would ask for.
 fn only_asks_less(rules: &Value) -> bool {
     let Some(rules) = rules.as_object() else { return false };
     rules.iter().all(|(kind, rules)| match kind.as_str() {
@@ -170,7 +170,7 @@ impl Claude {
                 (Action::Read, format!("{} {place}", str_at(input, "/pattern")).trim().into(), None)
             }
             _ => {
-                let tool = name.strip_prefix("mcp__slave_conduit__");
+                let tool = name.strip_prefix("mcp__henchmen_conduit__");
                 let name = tool.map_or(name.to_owned(), |tool| format!("Conduit: {tool}"));
                 (Action::Other, format!("{name} {input}"), None)
             }
@@ -239,7 +239,7 @@ impl Claude {
         let mut steps = vec![];
         for (n, block) in message["content"].as_array().into_iter().flatten().enumerate() {
             match str_at(block, "/type") {
-                // Slave shows its helpers, and what it does itself for an agent
+                // Henchmen shows its helpers, and what it does itself for an agent
                 "tool_use"
                     if ["mcp__team__", "mcp__hands__", "mcp__tool_"]
                         .iter()
@@ -289,7 +289,7 @@ impl Claude {
         let id = str_at(line, "/request_id").to_owned();
         if request["subtype"] != "can_use_tool" {
             return vec![Step::Write(json!({"type": "control_response", "response": {
-                "subtype": "error", "request_id": id, "error": "not supported by Slave"
+                "subtype": "error", "request_id": id, "error": "not supported by Henchmen"
             }}))];
         }
         let tool_id = str_at(request, "/tool_use_id").to_owned();
@@ -554,7 +554,7 @@ mod tests {
             r#"{"statusLine":{}}"#,
             r#"{"somethingNew":1}"#,
             r#"{"permissions":{"allow":["Read(//**)"]}}"#,
-            r#"{"permissions":{"allow":["mcp__slave_conduit__save"]}}"#,
+            r#"{"permissions":{"allow":["mcp__henchmen_conduit__save"]}}"#,
             r#"{"permissions":{"additionalDirectories":["/"]}}"#,
             "{} // not JSON",
             "[]",

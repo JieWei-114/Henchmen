@@ -1,4 +1,4 @@
-"""What Slave's model studio does, one job a process: studio.py <job.json>.
+"""What Henchmen's model studio does, one job a process: studio.py <job.json>.
 
 Each line on stdout is one JSON object: {"kind": "progress" | "done" | "error" | ...}. While it
 trains it takes one JSON object a line on stdin: {"do": "pause" | "go" | "stop" | "save" | "lr"}.
@@ -1309,7 +1309,7 @@ class Orders:
                 else:
                     self.wants.append(one["do"])
                 self.change.notify_all()
-        # Slave is gone: nobody could stop it any more
+        # Henchmen is gone: nobody could stop it any more
         with self.change:
             self.wants.append("stop")
             self.change.notify_all()
@@ -1939,7 +1939,7 @@ def main():
         if not mx.metal.is_available():
             raise Problem("this needs a Mac with Apple silicon")
         if job["do"] != "train":
-            # when Slave is gone nobody waits for this any more; training looks after itself
+            # when Henchmen is gone nobody waits for this any more; training looks after itself
             threading.Thread(target=lambda: (sys.stdin.read(), os._exit(1)), daemon=True).start()
             # room kept for later is room that a large model beside it may need
             mx.set_cache_limit(1 << 30)

@@ -2,7 +2,7 @@
 //! lead is offered one MCP tool, `delegate`; each task becomes a chat of its own under the lead's,
 //! and only its conclusion goes back, so the lead's context stays small.
 //!
-//! The tool's program is Slave itself (`run_if_asked`), which only passes lines between the lead
+//! The tool's program is Henchmen itself (`run_if_asked`), which only passes lines between the lead
 //! and this runtime.
 
 use std::collections::HashSet;
@@ -28,7 +28,7 @@ use crate::store::Chat;
 use crate::types::{Action, Item, ItemKind, Member, Review, Spent, ToolStatus, Usage};
 
 pub const FLAG: &str = "--team-tool";
-/// As the agents know it: tools of this server are Slave's own.
+/// As the agents know it: tools of this server are Henchmen's own.
 pub const SERVER: &str = "team";
 
 const MAX_TASKS: usize = 6;
@@ -131,7 +131,7 @@ pub(super) struct Outcome {
 }
 
 const CHECK: &str = "You check another assistant's work. Below are the task it was given, its \
-answer, and what it really did as Slave saw it. Test the claims against the files; run the tests \
+answer, and what it really did as Henchmen saw it. Test the claims against the files; run the tests \
 if there are any. Look for what is wrong, missing, or done beyond the task, not for matters of \
 taste. Do not change any file. Begin your last message with the one word OK or PROBLEM; after \
 PROBLEM, list each fault with file and line and how you know. Under 3000 characters.";
@@ -266,7 +266,7 @@ impl Runtime {
 
     fn listen(self: &Arc<Self>) -> Result<PathBuf, String> {
         // the user's own temporary folder: a socket's path may only be about 100 characters
-        let name = format!("slave-{}.sock", &uuid::Uuid::new_v4().simple().to_string()[..12]);
+        let name = format!("henchmen-{}.sock", &uuid::Uuid::new_v4().simple().to_string()[..12]);
         let path = std::env::temp_dir().join(name);
         let listener = UnixListener::bind(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         let runtime = Arc::downgrade(self);
@@ -384,7 +384,7 @@ impl Runtime {
         } else {
             format!(
                 "\nThe user decided who does which work. More than a small step of one of these \
-kinds goes to them: give `work` instead of `agent`. Slave picks the agent, takes the next if it \
+kinds goes to them: give `work` instead of `agent`. Henchmen picks the agent, takes the next if it \
 fails, and has the result checked where the user wants that.{by_rule}"
             )
         };
@@ -540,7 +540,7 @@ the user what is left."
             self.to_the_end(turn, chat, task, first, others, check, place.as_ref()).await;
         if let Some(copy) = copy {
             self.leave(&copy.project);
-            told = format!("{told}\n[Slave: {}]", self.review(turn, chat, copy, last).await);
+            told = format!("{told}\n[Henchmen: {}]", self.review(turn, chat, copy, last).await);
         }
         told
     }
@@ -583,7 +583,7 @@ files. The end of its answer:\n{}",
             };
             match self.start(chat, job) {
                 Ok(begun) => done = self.finish(turn, begun).await,
-                Err(e) => done.answer = format!("{}\n[Slave: {e}]", done.answer),
+                Err(e) => done.answer = format!("{}\n[Henchmen: {e}]", done.answer),
             }
         }
         let mut told = section(&done, "");
@@ -1113,7 +1113,7 @@ pub(super) fn report(items: &[Item]) -> (ToolStatus, String) {
     ] {
         if !list.is_empty() {
             let list: String = list.chars().take(1_000).collect();
-            answer = format!("{answer}\n[Slave: {what}: {list}]");
+            answer = format!("{answer}\n[Henchmen: {what}: {list}]");
         }
     }
     let good = said.is_some() && error.is_none();

@@ -94,7 +94,7 @@ impl Runtime {
             Ok([("five_hour", "5h"), ("seven_day", "7d")].into_iter().filter_map(limit).collect())
         } else {
             command.arg("app-server");
-            let client = json!({ "name": "slave", "title": "Slave", "version": "0" });
+            let client = json!({ "name": "henchmen", "title": "Henchmen", "version": "0" });
             let said = converse(
                 command,
                 &[

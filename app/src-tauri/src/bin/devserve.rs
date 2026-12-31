@@ -1,6 +1,6 @@
 //! The backend over local HTTP, so the real interface can be tested in a browser. An agent can be
 //! told to run commands through it, so it listens on this machine only and wants a token.
-//! SLAVE_TOKEN, SLAVE_DATA (its data folder), SLAVE_PORT.
+//! HENCHMEN_TOKEN, HENCHMEN_DATA (its data folder), HENCHMEN_PORT.
 
 use std::convert::Infallible;
 use std::path::PathBuf;
@@ -11,10 +11,10 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::sse::{self, Sse};
 use axum::routing::{get, post};
 use axum::{Json, Router};
+use henchmen_core::api;
+use henchmen_core::runtime::{Runtime, Timing};
 use serde::Deserialize;
 use serde_json::Value;
-use slave_core::api;
-use slave_core::runtime::{Runtime, Timing};
 use tokio::sync::broadcast;
 use tokio_stream::wrappers::BroadcastStream;
 use tokio_stream::{Stream, StreamExt};
@@ -59,15 +59,15 @@ async fn notices(
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    slave_core::run_if_asked();
+    henchmen_core::run_if_asked();
     serve()
 }
 
 #[tokio::main]
 async fn serve() -> Result<(), Box<dyn std::error::Error>> {
-    let token = std::env::var("SLAVE_TOKEN")?;
-    let data = PathBuf::from(std::env::var("SLAVE_DATA")?);
-    let port: u16 = std::env::var("SLAVE_PORT").unwrap_or_else(|_| "5191".into()).parse()?;
+    let token = std::env::var("HENCHMEN_TOKEN")?;
+    let data = PathBuf::from(std::env::var("HENCHMEN_DATA")?);
+    let port: u16 = std::env::var("HENCHMEN_PORT").unwrap_or_else(|_| "5191".into()).parse()?;
     let (sender, _) = broadcast::channel(10_000);
     let notices_out = sender.clone();
     let sink = Box::new(move |notice| {

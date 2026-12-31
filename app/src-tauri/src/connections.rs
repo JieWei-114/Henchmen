@@ -1,4 +1,4 @@
-//! Services outside that agents may use by way of Slave: a broker, a shop, a server of the user's.
+//! Services outside that agents may use by way of Henchmen: a broker, a shop, a server of the user's.
 //! The user says what can be asked of each and how far it may go. An agent sees neither the key
 //! nor the address; what it gives is checked here, by a program, whatever it was talked into.
 
@@ -302,7 +302,7 @@ pub fn checked(connections: Vec<Connection>) -> Result<Vec<Connection>, String> 
             one.id = uuid::Uuid::new_v4().to_string();
         } else if uuid::Uuid::parse_str(&one.id).is_err() {
             // it names a file
-            return wrong("its id is not one of Slave's".into());
+            return wrong("its id is not one of Henchmen's".into());
         }
         for action in &one.actions {
             // seen now, and not when an agent first uses it

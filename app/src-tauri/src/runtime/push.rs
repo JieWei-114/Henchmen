@@ -124,12 +124,12 @@ fn encrypt(text: &[u8], keys: &Keys, own: &SecretKey, salt: [u8; 16]) -> Result<
     Ok([&salt, 4096_u32.to_be_bytes().as_slice(), &[65], ours.as_bytes(), &hidden].concat())
 }
 
-/// RFC 8292: says to the carrier that this is the Slave the phone agreed to.
+/// RFC 8292: says to the carrier that this is the Henchmen the phone agreed to.
 fn signed(origin: &str, key: &SecretKey, now: i64) -> String {
     let part = |value: serde_json::Value| BASE64.encode(value.to_string());
     // whom to ask when it misbehaves is required; the user's own address is nobody's business
     let claims =
-        json!({ "aud": origin, "exp": now / 1000 + 43_200, "sub": "mailto:slave@example.com" });
+        json!({ "aud": origin, "exp": now / 1000 + 43_200, "sub": "mailto:henchmen@example.com" });
     let text = format!("{}.{}", part(json!({ "typ": "JWT", "alg": "ES256" })), part(claims));
     let signature: Signature = SigningKey::from(key).sign(text.as_bytes());
     let public = BASE64.encode(key.public_key().to_encoded_point(false).as_bytes());
@@ -153,7 +153,7 @@ impl Runtime {
         Ok(lock(&self.store).setting("push")?.unwrap_or_default())
     }
 
-    /// Slave's own key, made once: a phone's address belongs to it.
+    /// Henchmen's own key, made once: a phone's address belongs to it.
     fn push_secret(&self) -> Result<SecretKey, String> {
         let store = lock(&self.store);
         if let Some(kept) = store.setting::<String>("push_key")? {
@@ -171,9 +171,10 @@ impl Runtime {
 
     /// Keeps where a phone is reached, once a first message was taken there.
     pub(super) async fn push_on(&self, phone: &str, address: Address) -> Result<(), String> {
-        origin(&address.endpoint).ok_or("this browser's messages go a way Slave does not know")?;
+        origin(&address.endpoint)
+            .ok_or("this browser's messages go a way Henchmen does not know")?;
         let news = News {
-            title: "Slave".into(),
+            title: "Henchmen".into(),
             body: "You will be told here when an agent waits for you or is done.".into(),
             chat: String::new(),
         };
@@ -261,7 +262,7 @@ impl Runtime {
         }
         let config = self.config();
         let agent = config.agent(&chat.agent).map_or(chat.agent.as_str(), |a| &a.name);
-        let title = if top.title.is_empty() { "Slave".into() } else { top.title };
+        let title = if top.title.is_empty() { "Henchmen".into() } else { top.title };
         Some(News { title, body: question(item, agent)?, chat: top.id })
     }
 

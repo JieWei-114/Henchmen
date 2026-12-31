@@ -68,7 +68,7 @@ fn signal(to: &Process, signal: i32) {
     }
 }
 
-/// `pid` was started by Slave itself, as the first of a group.
+/// `pid` was started by Henchmen itself, as the first of a group.
 pub(super) fn end(pid: Option<i32>) {
     let Some(root) = pid else { return };
     // SAFETY: they take nothing

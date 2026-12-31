@@ -4,9 +4,9 @@ use std::os::unix::fs::PermissionsExt;
 use std::sync::Arc;
 use std::time::Duration;
 
+use henchmen_core::runtime::{Runtime, Timing};
 use reqwest::{Client, StatusCode};
 use serde_json::{Value, json};
-use slave_core::runtime::{Runtime, Timing};
 
 const AGENT: &str = r#"#!/bin/sh
 echo '{"type":"system","subtype":"init","session_id":"s1"}'
@@ -59,7 +59,7 @@ async fn bench() -> Bench {
 impl Bench {
     async fn post(&self, path: &str, cookie: &str, args: Value) -> (StatusCode, String, String) {
         let request = self.http.post(format!("{}{path}", self.at));
-        let request = request.header("x-slave", "1").header("cookie", cookie);
+        let request = request.header("x-henchmen", "1").header("cookie", cookie);
         let request = request.header("content-type", "application/json").body(args.to_string());
         let answer = request.send().await.unwrap();
         let set = answer.headers().get("set-cookie").map(|c| c.to_str().unwrap().to_owned());
@@ -121,7 +121,7 @@ impl Bench {
 async fn nobody_gets_in_without_a_code_that_is_right_new_and_unused() {
     let b = bench().await;
     assert_eq!(b.call("", "chats", json!({})).await.0, StatusCode::UNAUTHORIZED);
-    assert_eq!(b.call("slave_phone=x", "chats", json!({})).await.0, StatusCode::UNAUTHORIZED);
+    assert_eq!(b.call("henchmen_phone=x", "chats", json!({})).await.0, StatusCode::UNAUTHORIZED);
     let notices = b.http.get(format!("{}/api/notices", b.at)).send().await.unwrap();
     assert_eq!(notices.status(), StatusCode::UNAUTHORIZED);
     assert_eq!(b.try_code("").await.0, StatusCode::FORBIDDEN, "no code was made");
@@ -161,7 +161,7 @@ async fn nothing_is_read_from_one_that_is_not_paired() {
     let mut line =
         tokio::net::TcpStream::connect(b.at.strip_prefix("http://").unwrap()).await.unwrap();
     // a large message that never comes
-    line.write_all(b"POST /api/call/send HTTP/1.1\r\nhost: x\r\nx-slave: 1\r\ncontent-type: application/json\r\ncontent-length: 30000000\r\n\r\n{").await.unwrap();
+    line.write_all(b"POST /api/call/send HTTP/1.1\r\nhost: x\r\nx-henchmen: 1\r\ncontent-type: application/json\r\ncontent-length: 30000000\r\n\r\n{").await.unwrap();
 
     let mut answer = [0; 12];
     let read = tokio::time::timeout(Duration::from_secs(5), line.read_exact(&mut answer)).await;
@@ -265,7 +265,7 @@ async fn a_removed_phone_is_cut_off_at_once_and_off_means_closed() {
     b.runtime.set_phone(false, false).await.unwrap();
     let fresh = Client::new().get(&b.at).send().await;
     assert!(fresh.is_err(), "nothing listens any more");
-    let old = b.http.post(format!("{}/api/call/chats", b.at)).header("x-slave", "1");
+    let old = b.http.post(format!("{}/api/call/chats", b.at)).header("x-henchmen", "1");
     let old = old.header("cookie", &other).header("content-type", "application/json").body("{}");
     let old = old.send().await.unwrap().status();
     assert_eq!(old, StatusCode::SERVICE_UNAVAILABLE, "a connection from before is closed, too");

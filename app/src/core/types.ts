@@ -163,7 +163,7 @@ export interface AgentConfig {
   thinking: boolean;
   /** Said to it before every conversation. */
   role: string;
-  /** What it may use of Slave: found, tell, learn, and `to:` with the id of a connection. */
+  /** What it may use of Henchmen: found, tell, learn, and `to:` with the id of a connection. */
   uses: string[];
 }
 
@@ -199,7 +199,7 @@ export interface Extra {
   on: boolean;
   /** Asked before it does what may change something. */
   ask: boolean;
-  /** Runs outside Slave's lock: Chrome does not start inside it. */
+  /** Runs outside Henchmen's lock: Chrome does not start inside it. */
   unlocked?: boolean;
   /** About how much of each conversation it takes. */
   tokens: number;

@@ -1,4 +1,4 @@
-//! Slave on the user's phone. It listens on this machine only and is off until the user turns it
+//! Henchmen on the user's phone. It listens on this machine only and is off until the user turns it
 //! on; Tailscale carries it to their phone, encrypted. Being in that network is not enough: a phone
 //! is paired with a code from the Mac's screen, and may do less than the Mac: it writes, answers
 //! what waits, and stops; settings, rules and closed folders are not in its reach.
@@ -33,7 +33,7 @@ use crate::types::Item;
 pub const PORT: u16 = 47_217;
 const CODE_TIME: Duration = Duration::from_secs(180);
 const WRONG_CODES: u8 = 5;
-const COOKIE: &str = "slave_phone";
+const COOKIE: &str = "henchmen_phone";
 /// Letters and digits that are not taken for one another.
 const LETTERS: &[u8; 32] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -64,7 +64,7 @@ impl Open {
                 let _ = awake.start_kill();
             }
         } else if self.awake.is_none() {
-            // only while it has power; and never longer than Slave lives
+            // only while it has power; and never longer than Henchmen lives
             let args = ["-s", "-w", &std::process::id().to_string()];
             self.awake = Command::new("/usr/bin/caffeinate").args(args).spawn().ok();
         }
@@ -94,9 +94,9 @@ pub(super) struct Wanted {
 pub struct Tailscale {
     pub installed: bool,
     pub running: bool,
-    /// Where the phone finds Slave.
+    /// Where the phone finds Henchmen.
     pub url: Option<String>,
-    /// It passes that address on to Slave.
+    /// It passes that address on to Henchmen.
     pub serving: bool,
 }
 
@@ -361,7 +361,7 @@ impl Runtime {
             running.chain(talks.keys()).cloned().collect()
         };
         let mut at_work = AtWork { running: vec![], waiting: vec![] };
-        // a change waits also when the work around it was stopped, or Slave was closed
+        // a change waits also when the work around it was stopped, or Henchmen was closed
         let mut asks = self.unsettled()?;
         for id in busy {
             // deleted in the meantime
@@ -473,7 +473,7 @@ impl Runtime {
 
 /// A page of another origin cannot send this header without asking first, which is refused.
 fn own(headers: &HeaderMap) -> bool {
-    headers.contains_key("x-slave")
+    headers.contains_key("x-henchmen")
 }
 
 fn refused(status: StatusCode, why: &str) -> Response {
@@ -519,7 +519,7 @@ async fn pair(
     Json(asked): Json<Pair>,
 ) -> Response {
     if !own(&headers) {
-        return refused(StatusCode::FORBIDDEN, "not from Slave's page");
+        return refused(StatusCode::FORBIDDEN, "not from Henchmen's page");
     }
     match runtime.admit(&asked.code, &asked.name) {
         Ok(token) => {
@@ -594,7 +594,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn tailscale_is_understood_and_another_service_is_not_taken_for_slave() {
+    fn tailscale_is_understood_and_another_service_is_not_taken_for_henchmen() {
         let status =
             json!({ "BackendState": "Running", "Self": { "DNSName": "mac.tail1.ts.net." } });
         let serve = |to: &str| json!({ "Web": { "mac.tail1.ts.net:443": { "Handlers": { "/": { "Proxy": to } } } } });

@@ -10,7 +10,7 @@ async function post<T>(path: string, args: Record<string, unknown>): Promise<T> 
   try {
     response = await fetch(path, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-slave': '1' },
+      headers: { 'content-type': 'application/json', 'x-henchmen': '1' },
       body: JSON.stringify(args),
     });
   } catch {
@@ -18,8 +18,8 @@ async function post<T>(path: string, args: Record<string, unknown>): Promise<T> 
   }
   if (response.status === 401) throw new NotPaired();
   if (!response.ok) {
-    // from what stands between, when Slave itself is not there
-    if (response.status >= 500) throw new Away('Slave is not open on your Mac.');
+    // from what stands between, when Henchmen itself is not there
+    if (response.status >= 500) throw new Away('Henchmen is not open on your Mac.');
     throw new Error(await response.text());
   }
   return response.json();

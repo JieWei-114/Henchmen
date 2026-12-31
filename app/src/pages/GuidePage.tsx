@@ -56,7 +56,7 @@ export function GuidePage({ run, onPage }: { run: Run; onPage: (page: Page) => v
     <div className="page guide">
       <header>
         <PageTitle>Guide</PageTitle>
-        <p>Slave puts AI agents to work for you: Claude, Codex, a model on this Mac, or another. You say what, see each step, and decide on every change.</p>
+        <p>Henchmen puts AI agents to work for you: Claude, Codex, a model on this Mac, or another. You say what, see each step, and decide on every change.</p>
       </header>
 
       <h2>When to use it</h2>
@@ -66,12 +66,12 @@ export function GuidePage({ run, onPage }: { run: Run; onPage: (page: Page) => v
             <button onClick={() => onPage(page)}>{open}</button>
           </Row>
         ))}
-        <Row name="Together with Conduit" about="Conduit is what the agents know and what there is to do: notes, tasks, your services. Slave is who does it, and how. What waits for your yes here shows in Conduit's overview too; you give it here.">
+        <Row name="Together with Conduit" about="Conduit is what the agents know and what there is to do: notes, tasks, your services. Henchmen is who does it, and how. What waits for your yes here shows in Conduit's overview too; you give it here.">
           <button onClick={() => onPage('conduit')}>Connect</button>
         </Row>
       </section>
 
-      <h2>Talk with Slave</h2>
+      <h2>Talk with Henchmen</h2>
       <section className="card">
         <ol>
           <li>Press the microphone in the message box, and speak. Chinese and English may be mixed.</li>
@@ -80,7 +80,7 @@ export function GuidePage({ run, onPage }: { run: Run; onPage: (page: Page) => v
         </ol>
         {!ready && <Row name="Hearing you is not set up yet" about="Once, up to 3 GB to download">{toVoice('Set up')}</Row>}
         <Row
-          name={voice.aloud ? 'Slave tells you by itself when an agent is done' : 'Slave can tell you when an agent is done'}
+          name={voice.aloud ? 'Henchmen tells you by itself when an agent is done' : 'Henchmen can tell you when an agent is done'}
           about="Also when one waits for your yes"
         >
           {toVoice(voice.aloud ? 'Change' : 'Turn on')}
@@ -91,7 +91,7 @@ export function GuidePage({ run, onPage }: { run: Run; onPage: (page: Page) => v
       <section className="card">
         <ol>
           <li>{chosen ? 'The keys you chose are below.' : 'Choose keys for what you want to use. All are off at first.'}</li>
-          <li>Let macOS allow it: System Settings, Privacy &amp; Security, Accessibility, Slave.</li>
+          <li>Let macOS allow it: System Settings, Privacy &amp; Security, Accessibility, Henchmen.</li>
           <li>To speak, put the cursor where the words should go. For the other two, select text first.</li>
         </ol>
         {ANYWHERE.map(({ id, name, about }) => (
@@ -100,7 +100,7 @@ export function GuidePage({ run, onPage }: { run: Run; onPage: (page: Page) => v
           </Row>
         ))}
         {desktop.here && !may && (
-          <Row name="macOS does not allow it yet" about="It may ask again after Slave was updated">
+          <Row name="macOS does not allow it yet" about="It may ask again after Henchmen was updated">
             <button onClick={() => void desktop.mayType(true).then(setMay)}>Allow</button>
           </Row>
         )}
@@ -111,7 +111,7 @@ export function GuidePage({ run, onPage }: { run: Run; onPage: (page: Page) => v
         <ol>
           <li>Under Team, Agents, press Add an agent and choose “Any other AI, by its address”.</li>
           <li>Press Gemini, OpenRouter, Ollama or another, or write its address. Write the model’s name as the service writes it. Save.</li>
-          <li>Open it again and give its key. A key is like a password with a bill: you make it on the service’s own site. Slave keeps it and shows it to no agent.</li>
+          <li>Open it again and give its key. A key is like a password with a bill: you make it on the service’s own site. Henchmen keeps it and shows it to no agent.</li>
           <li>It reads and changes files as the others do, and asks you first. It sees pictures if you say under Agents that its model can. It cannot be in charge of a team, but it can help in one.</li>
         </ol>
       </section>
@@ -137,7 +137,7 @@ export function GuidePage({ run, onPage }: { run: Run; onPage: (page: Page) => v
           <li>In a folder with git, each one that changes files works alone in its own copy, without network.</li>
           <li>When one is done you see what it changed. Bring in puts it into your folder; Leave out drops it.</li>
           <li>Undo takes it out again, for 14 days. It never writes over what was changed since.</li>
-          <li>When a chat waits for you and Slave is not in front, your Mac tells you.</li>
+          <li>When a chat waits for you and Henchmen is not in front, your Mac tells you.</li>
         </ol>
       </section>
 
@@ -199,7 +199,7 @@ export function GuidePage({ run, onPage }: { run: Run; onPage: (page: Page) => v
       <section className="card">
         <ol>
           <li>Just ask. The agent thinks of its own key words, searches several places, opens the pages, and answers with a number after each fact.</li>
-          <li>The local model does it too. Slave looks up every quote on its page: the last line says how many stand there. Press it to see them.</li>
+          <li>The local model does it too. Henchmen looks up every quote on its page: the last line says how many stand there. Press it to see them.</li>
           <li>Only the search words and the addresses leave this Mac: to the search engines chosen in Conduit (Exa and Firecrawl at first), and to the pages opened. In an offline folder nothing does.</li>
         </ol>
         <Row name="Connect Conduit first" about="It does the searching. It needs a token that Conduit makes for free: the page shows each step">
@@ -266,7 +266,7 @@ export function GuidePage({ run, onPage }: { run: Run; onPage: (page: Page) => v
         </Row>
       </section>
 
-      <h2>Shortcuts in Slave</h2>
+      <h2>Shortcuts in Henchmen</h2>
       <section className="card">
         {HERE.map(([name, keys]) => (
           <Row key={name} name={name}>

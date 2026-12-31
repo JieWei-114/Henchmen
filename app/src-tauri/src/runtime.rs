@@ -218,7 +218,7 @@ impl Ask<'_> {
     }
 }
 
-/// Programs Slave runs beside its agents. They end with it.
+/// Programs Henchmen runs beside its agents. They end with it.
 #[derive(Clone, Default)]
 pub struct Programs(Arc<Mutex<HashSet<i32>>>);
 
@@ -333,10 +333,10 @@ pub struct Runtime {
     machine: machine::Before,
     look: disk::Look,
     models: Servers,
-    /// The local model's port, the same for as long as Slave runs: a lock names it.
+    /// The local model's port, the same for as long as Henchmen runs: a lock names it.
     model_port: u16,
     data: PathBuf,
-    /// Held for as long as this Slave uses the data.
+    /// Held for as long as this Henchmen uses the data.
     only: Mutex<Option<std::fs::File>>,
     timing: Timing,
     sink: Sink,
@@ -363,7 +363,7 @@ impl Runtime {
             helping: tokio::sync::Mutex::default(),
             resting: Mutex::default(),
             config: Mutex::new(Arc::new(config)),
-            store: Mutex::new(Store::open(&data.join("slave.db"))?),
+            store: Mutex::new(Store::open(&data.join("henchmen.db"))?),
             live: Mutex::default(),
             partial: Mutex::default(),
             // higher than any before a restart: a phone's page may still know one of those
@@ -410,7 +410,7 @@ impl Runtime {
         });
         // of messages that were never sent
         let _ = std::fs::remove_dir_all(runtime.uploads());
-        // left by a Slave that was closed in the middle of a turn, or of an exam
+        // left by a Henchmen that was closed in the middle of a turn, or of an exam
         lock(&runtime.store).close_unfinished()?;
         lock(&runtime.store).close_sends()?;
         runtime.clear_exams(true);
@@ -469,12 +469,12 @@ impl Runtime {
     }
 
     /// What such an agent may not read, wherever it works: closed folders, for one that needs the
-    /// internet the offline ones too, and what Slave itself goes by.
+    /// internet the offline ones too, and what Henchmen itself goes by.
     /// `offline`: it works in an offline folder. Else those are closed to local agents too: what
     /// they read is in their chat, which another agent may go on with.
     fn closed_to(&self, kind: AgentKind, offline: bool) -> Result<Vec<PathBuf>, String> {
         let mut closed: Vec<PathBuf> = self.config().closed().collect();
-        let own = ["config.json", "slave.db", "slave.db-wal", "slave.db-shm"];
+        let own = ["config.json", "henchmen.db", "henchmen.db-wal", "henchmen.db-shm"];
         closed.extend(own.map(|name| self.data.join(name)));
         closed.push(self.data.join(BEFORE));
         closed.push(self.pictures());
@@ -540,7 +540,7 @@ impl Runtime {
         }
     }
 
-    /// Where Slave's own agent keeps a chat as its model sees it. What was said to a local one may
+    /// Where Henchmen's own agent keeps a chat as its model sees it. What was said to a local one may
     /// be of an offline folder, so one that answers from elsewhere has a place of its own.
     fn history(&self, kind: AgentKind, chat: &str) -> PathBuf {
         let place = if kind == AgentKind::Service { "served" } else { "local" };
@@ -934,7 +934,7 @@ impl Runtime {
         }
     }
 
-    /// What would be cut off if Slave closed now, each in the user's words.
+    /// What would be cut off if Henchmen closed now, each in the user's words.
     pub fn goes_on(&self) -> Result<Vec<String>, String> {
         let mut all: Vec<String> = vec![];
         for id in self.at_work()?.running {
@@ -949,7 +949,7 @@ impl Runtime {
         Ok(all)
     }
 
-    /// Slave is closing: nothing it started may go on without it.
+    /// Henchmen is closing: nothing it started may go on without it.
     pub fn shutdown(&self) {
         for (_, live) in lock(&self.live).drain() {
             end(live.pid);
@@ -1029,7 +1029,7 @@ impl Runtime {
     async fn path(&self) -> &OsString {
         self.path
             .get_or_init(|| async {
-                const MARK: &str = "__slave_path__";
+                const MARK: &str = "__henchmen_path__";
                 let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
                 let ask = Command::new(shell)
                     .args(["-lic", &format!("printf '{MARK}%s' \"$PATH\"")])
@@ -1058,8 +1058,8 @@ fn title(text: &str, files: &[ChatFile]) -> String {
     line.chars().take(60).collect()
 }
 
-/// Two on the same data would undo each other's work. The system lets go of it when Slave ends.
-fn only_one(data: &Path) -> Result<std::fs::File, String> {
+/// Two on the same data would undo each other's work. The system lets go of it when Henchmen ends.
+pub(crate) fn only_one(data: &Path) -> Result<std::fs::File, String> {
     use std::os::fd::AsRawFd;
     let path = data.join("lock");
     let file = std::fs::OpenOptions::new().create(true).append(true).open(&path);
@@ -1068,7 +1068,7 @@ fn only_one(data: &Path) -> Result<std::fs::File, String> {
     if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0 {
         Ok(file)
     } else {
-        Err("Slave is open already".into())
+        Err("Henchmen is open already".into())
     }
 }
 
@@ -1086,7 +1086,7 @@ fn find(program: &str, path: &OsString) -> Option<PathBuf> {
     std::env::split_paths(path).map(|dir| dir.join(program)).find(|file| file.is_file())
 }
 
-/// Slave itself may have been started from inside an agent.
+/// Henchmen itself may have been started from inside an agent.
 fn unnested(command: &mut Command) {
     for (name, _) in std::env::vars_os() {
         if name.to_str().is_some_and(|n| n == "CLAUDECODE" || n.starts_with("CLAUDE_CODE_")) {
@@ -1230,7 +1230,7 @@ impl Worker {
         }
     }
 
-    /// Slave's own agent, off the network, with the model it talks to already starting.
+    /// Henchmen's own agent, off the network, with the model it talks to already starting.
     async fn locked(&mut self, server: Option<&Path>) -> Result<Command, String> {
         let port = match server {
             Some(server) => self.model_here(server).await?,

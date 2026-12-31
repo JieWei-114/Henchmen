@@ -9,7 +9,7 @@ interface Props {
   onSave: (rules: Rule[]) => Promise<unknown>;
 }
 
-/** Who does which work. Slave keeps to it whenever a chat has these agents as helpers. */
+/** Who does which work. Henchmen keeps to it whenever a chat has these agents as helpers. */
 export function RulesPage({ rules, agents, onSave }: Props) {
   const { draft, setDraft, changed, undo } = useDraft('rules', rules);
   const edit = (at: number, rule: Rule) => setDraft(draft.with(at, rule));

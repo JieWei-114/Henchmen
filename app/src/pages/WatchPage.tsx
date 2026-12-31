@@ -362,8 +362,8 @@ export function WatchPage({ agents, chats, beat, run, onOpen }: {
       <header>
         <PageTitle>Watch</PageTitle>
         <p>
-          Slave looks at feeds, numbers and pages by itself and keeps what is new. That uses no tokens: an agent is only
-          called when something counts. The first look learns what is there already. Slave has to be open.
+          Henchmen looks at feeds, numbers and pages by itself and keeps what is new. That uses no tokens: an agent is only
+          called when something counts. The first look learns what is there already. Henchmen has to be open.
         </p>
       </header>
       {all && (

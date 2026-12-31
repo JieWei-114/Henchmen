@@ -14,7 +14,7 @@ export const ANYWHERE = [
   { id: 'keys_ask', name: 'Ask about what is selected', about: 'Opens a new chat with the text in the message box. You add your question and send it' },
 ] as const;
 
-/** In Slave's own window. */
+/** In Henchmen's own window. */
 export const HERE: [name: string, keys: string][] = [
   ['Send', 'Return'],
   ['New line', '⇧ Return'],

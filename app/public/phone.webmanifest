@@ -1,6 +1,6 @@
 {
-  "name": "Slave",
-  "short_name": "Slave",
+  "name": "Henchmen",
+  "short_name": "Henchmen",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#000000",

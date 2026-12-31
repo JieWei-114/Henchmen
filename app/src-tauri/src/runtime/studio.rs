@@ -559,7 +559,7 @@ impl Runtime {
         })
     }
 
-    /// Those that ran when Slave was closed.
+    /// Those that ran when Henchmen was closed.
     pub(super) fn close_runs(&self) -> Result<(), String> {
         let _ = std::fs::remove_dir_all(self.studio_home().join("jobs"));
         // what was being made then; what is finished has another name
@@ -578,7 +578,7 @@ impl Runtime {
             for run in all.runs.iter_mut().filter(|r| r.state == State::Running) {
                 self.put_back(&run.id);
                 run.state = State::Stopped;
-                run.problem = "Slave was closed; go on from its last checkpoint".into();
+                run.problem = "Henchmen was closed; go on from its last checkpoint".into();
             }
             Ok(())
         })
@@ -911,7 +911,7 @@ impl Runtime {
         }))
     }
 
-    /// Before Slave closes: what is trained puts down a checkpoint, if it can do so in this time.
+    /// Before Henchmen closes: what is trained puts down a checkpoint, if it can do so in this time.
     pub fn end_training(&self, most: Duration) {
         let Some(job) = lock(&self.studio.job).clone().filter(|job| job.kind == "train") else {
             return;
@@ -1511,7 +1511,7 @@ impl Runtime {
         Ok(())
     }
 
-    /// Made here, with parts that take code of Slave's own to run. That code is put there anew, and
+    /// Made here, with parts that take code of Henchmen's own to run. That code is put there anew, and
     /// there may be no other: only then may what lies with the model be run.
     pub(super) fn made_here(&self, model: &Path) -> bool {
         let text = std::fs::read(model.join("config.json")).unwrap_or_default();

@@ -5,9 +5,9 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use slave_core::runtime::desk::Access;
-use slave_core::runtime::{Event, Notice, Runtime, Timing};
-use slave_core::types::{ItemKind, ToolStatus};
+use henchmen_core::runtime::desk::Access;
+use henchmen_core::runtime::{Event, Notice, Runtime, Timing};
+use henchmen_core::types::{ItemKind, ToolStatus};
 use tokio::sync::mpsc;
 
 /// Writes its arguments to `args`, then acts on what the message says.
@@ -31,7 +31,7 @@ while read -r line; do
     *edit-out*) echo '{"type":"control_request","request_id":"o'$$'","request":{"subtype":"can_use_tool","tool_name":"Write","tool_use_id":"o'$$'","input":{"file_path":"'"$PWD"'/link/out.txt","content":"x"}}}' ;;
     *edit-guarded*) echo '{"type":"control_request","request_id":"g'$$'","request":{"subtype":"can_use_tool","tool_name":"Write","tool_use_id":"g'$$'","input":{"file_path":"'"$PWD"'/sub/.Claude/x.json","content":"x"}}}' ;;
     *edit-hidden*) echo '{"type":"control_request","request_id":"h'$$'","request":{"subtype":"can_use_tool","tool_name":"Write","tool_use_id":"h'$$'","input":{"file_path":"'"$PWD"'/plain/x.json","content":"x"}}}' ;;
-    *peek*) for f in ../closed/note ../data/config.json ../data/slave.db ok; do cat $f > /dev/null 2>&1 && echo "$f" >> seen; done
+    *peek*) for f in ../closed/note ../data/config.json ../data/henchmen.db ok; do cat $f > /dev/null 2>&1 && echo "$f" >> seen; done
       echo end >> seen; echo '{"type":"result","subtype":"success"}' ;;
     *'gave this conversation to you'*) ;;
     *crash*) echo "out of cheese" >&2; exit 3 ;;
@@ -116,7 +116,7 @@ const LONG: Duration = Duration::from_secs(60);
 /// What stands in the chat, without the agent's own steps.
 fn said(b: &Bench) -> Vec<String> {
     let items = b.runtime.open(&b.chat).unwrap().1;
-    let ours = |i: &&slave_core::types::Item| matches!(i.kind, ItemKind::User | ItemKind::Note);
+    let ours = |i: &&henchmen_core::types::Item| matches!(i.kind, ItemKind::User | ItemKind::Note);
     items.iter().filter(ours).map(|i| i.text.clone()).collect()
 }
 
@@ -206,7 +206,7 @@ async fn a_word_not_read_before_a_stop_waits_and_nothing_goes_on_with_it() {
     tokio::time::sleep(Duration::from_millis(400)).await;
     assert_eq!(b.waits(), ["unread", "hello after"], "neither during it nor after it");
     assert_eq!(b.file("got").matches("unread").count(), 1);
-    assert_eq!(b.runtime.goes_on().unwrap().len(), 1, "asked about before Slave closes");
+    assert_eq!(b.runtime.goes_on().unwrap().len(), 1, "asked about before Henchmen closes");
 }
 
 #[tokio::test]
@@ -536,7 +536,7 @@ async fn a_folder_stays_as_it_was_when_an_agent_still_works() {
 }
 
 #[tokio::test]
-async fn a_second_slave_does_not_open_the_same_data() {
+async fn a_second_henchmen_does_not_open_the_same_data() {
     let b = bench(LONG);
     let data = b.dir.path().join("data");
     let again = || Runtime::new(&data, Timing::default(), Box::new(|_| {}));
@@ -617,7 +617,7 @@ async fn deleting_a_chat_ends_its_agent() {
 }
 
 #[tokio::test]
-async fn a_question_left_by_a_closed_slave_is_shown_as_not_answered() {
+async fn a_question_left_by_a_closed_henchmen_is_shown_as_not_answered() {
     let mut b = bench(LONG);
     b.runtime.send(&b.chat, "please-run").unwrap();
     b.asked().await;
@@ -711,7 +711,7 @@ async fn a_closed_folder_cannot_be_read_from_another_and_opening_it_is_the_users
 #[tokio::test]
 async fn a_plan_used_as_much_as_the_user_allows_gets_nothing_new() {
     let mut b = bench(Duration::from_secs(60));
-    let mut config = slave_core::config::Config::clone(&b.runtime.config());
+    let mut config = henchmen_core::config::Config::clone(&b.runtime.config());
     config.limits.plan_percent = 90;
     b.runtime.set_config(config).unwrap();
     b.runtime.send(&b.chat, "hello-limit").unwrap();

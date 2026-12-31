@@ -1,4 +1,4 @@
-//! Slave's own agent (`crate::local`), which already speaks in steps.
+//! Henchmen's own agent (`crate::local`), which already speaks in steps.
 
 use serde_json::Value;
 

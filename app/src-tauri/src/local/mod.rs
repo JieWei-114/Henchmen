@@ -1,5 +1,5 @@
-//! Slave's own agent, for a model on this machine or one that a service runs. It is a process of its own, started
-//! inside the lock (see `lock`), and speaks with Slave in lines of JSON: `Input` in, `Step` out.
+//! Henchmen's own agent, for a model on this machine or one that a service runs. It is a process of its own, started
+//! inside the lock (see `lock`), and speaks with Henchmen in lines of JSON: `Input` in, `Step` out.
 
 mod chat;
 pub use chat::LOST;
@@ -62,13 +62,13 @@ pub struct Options {
     pub context: u64,
     pub thinking: bool,
     pub role: String,
-    /// It may look things up: Slave does it, this process has no network.
+    /// It may look things up: Henchmen does it, this process has no network.
     pub web: bool,
     /// It may read the user's notes and tasks in Conduit.
     pub notes: bool,
     /// As 2026-12-25.
     pub today: String,
-    /// The model is one of a service, reached by way of a relay in Slave.
+    /// The model is one of a service, reached by way of a relay in Henchmen.
     pub service: bool,
     #[serde(skip)]
     pub pass: String,
@@ -121,7 +121,7 @@ fn emit(step: &Step) {
 /// Why a turn did not come to its own end.
 enum Halt {
     Stopped,
-    /// Slave is gone.
+    /// Henchmen is gone.
     Closed,
     Failed(String),
 }
@@ -141,7 +141,7 @@ const MOST_CORRECTIONS: usize = 2;
 const NO_WEB: &str = "You have no internet: use what is on this machine and what you know, and say \
 so when you are not sure.";
 
-/// What Slave sends. What is said in the middle of the work is laid aside until the next step.
+/// What Henchmen sends. What is said in the middle of the work is laid aside until the next step.
 struct Orders {
     from: mpsc::UnboundedReceiver<Input>,
     also: Vec<(String, String, Vec<String>)>,
@@ -308,7 +308,7 @@ impl Agent {
                     return Err(Halt::Failed("The model gave no answer it could act on".into()));
                 }
                 self.messages.push(json!({ "role": "user", "content":
-                    "(Slave: nothing readable came back. Call a tool in the right format, or answer in text.)" }));
+                    "(Henchmen: nothing readable came back. Call a tool in the right format, or answer in text.)" }));
                 continue;
             }
             for (n, call) in calls.iter().enumerate() {
@@ -417,7 +417,7 @@ impl Agent {
         Ok(None)
     }
 
-    /// Has Slave use a tool of Conduit, and waits for what comes of it.
+    /// Has Henchmen use a tool of Conduit, and waits for what comes of it.
     async fn look(&mut self, name: &str, args: Value) -> Result<Result<String, String>, Halt> {
         let id = uuid::Uuid::new_v4().to_string();
         emit(&Step::Conduit { id: id.clone(), name: name.into(), args });

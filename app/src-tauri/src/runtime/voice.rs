@@ -111,7 +111,9 @@ impl Ear {
         let line = match timeout(most, self.from.next_line()).await {
             Ok(Ok(Some(line))) => line,
             Ok(_) => {
-                return Err("The voice model ended. Its log is in Slave's data, voice/log".into());
+                return Err(
+                    "The voice model ended. Its log is in Henchmen's data, voice/log".into()
+                );
             }
             Err(_) => return Err("The voice model took too long".into()),
         };

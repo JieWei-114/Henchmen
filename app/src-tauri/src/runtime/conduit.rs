@@ -1,5 +1,5 @@
 //! Conduit's tools for the agents: the user's notes, tasks and skills, and what else they allow
-//! there. An agent never sees the key: its tool is Slave's own program, and this passes on what it
+//! there. An agent never sees the key: its tool is Henchmen's own program, and this passes on what it
 //! may ask. What may be read or done is decided in Conduit, by the key.
 
 use std::path::PathBuf;
@@ -18,7 +18,7 @@ use super::{Runtime, lock};
 use crate::types::Action;
 
 /// As the agents know it. Not just `conduit`: Codex may have one of that name from the user.
-pub const SERVER: &str = "slave_conduit";
+pub const SERVER: &str = "henchmen_conduit";
 const SESSION: &str = "mcp-session-id";
 /// A tool of Conduit may wait five minutes for something to happen.
 const PATIENCE: Duration = Duration::from_secs(330);
@@ -54,8 +54,8 @@ pub struct State {
     problem: Option<String>,
 }
 
-/// By which macOS knows Slave: `identifier` in `tauri.conf.json`.
-const APP: &str = "dev.vey.slave.next";
+/// By which macOS knows Henchmen: `identifier` in `tauri.conf.json`.
+const APP: &str = "dev.vey.henchmen";
 /// Conduit forgets what waits here when it has not heard it for a minute and a half.
 const SAY_AGAIN: Duration = Duration::from_secs(30);
 
@@ -127,7 +127,7 @@ impl Link {
             }
         })?;
         match response.status().as_u16() {
-            401 | 403 => return Err("Conduit does not take Slave's key any more".into()),
+            401 | 403 => return Err("Conduit does not take Henchmen's key any more".into()),
             404 => return Ok(None),
             200..300 => {}
             status => return Err(format!("Conduit answered {status}")),
@@ -143,7 +143,7 @@ impl Link {
         *self.session.lock().unwrap_or_else(PoisonError::into_inner) = None;
         self.opening.lock().unwrap_or_else(PoisonError::into_inner).clone_from(params);
         let mut params = params.clone();
-        params["clientInfo"] = json!({ "name": "Slave", "version": env!("CARGO_PKG_VERSION") });
+        params["clientInfo"] = json!({ "name": "Henchmen", "version": env!("CARGO_PKG_VERSION") });
         let hello = json!({ "jsonrpc": "2.0", "id": 0, "method": "initialize", "params": params });
         let opened = self.post(&hello).await?.ok_or("there is no Conduit at this address")?;
         let ready = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
@@ -233,7 +233,7 @@ impl Runtime {
         keep_secret(&path, key)
     }
 
-    /// Tells Conduit's overview what waits for the user here, for as long as Slave runs and is
+    /// Tells Conduit's overview what waits for the user here, for as long as Henchmen runs and is
     /// connected with it. The yes itself is given here only.
     pub async fn keep_conduit_told(runtime: Weak<Self>) {
         let mut said: Option<(Value, Instant)> = None;
@@ -272,7 +272,7 @@ impl Runtime {
         let link = self.conduit_link("", "")?;
         let mut url = reqwest::Url::parse(&link.url).map_err(|e| e.to_string())?;
         url.set_path("/api/ai/waits");
-        let said = json!({ "app": APP, "name": "Slave", "items": items });
+        let said = json!({ "app": APP, "name": "Henchmen", "items": items });
         let request = link.http.post(url).timeout(Duration::from_secs(5));
         let request = request.header(AUTHORIZATION, format!("Bearer {}", link.key));
         let sent = request.header(CONTENT_TYPE, "application/json").body(said.to_string()).send();
@@ -289,7 +289,7 @@ impl Runtime {
         Ok(Link {
             http: http.build().map_err(|e| e.to_string())?,
             url: config.conduit.url.clone(),
-            key: key.map_err(|_| "Slave has no key for Conduit yet")?,
+            key: key.map_err(|_| "Henchmen has no key for Conduit yet")?,
             all: config.conduit.all,
             folder: folder.into(),
             chat: chat.into(),
@@ -316,7 +316,7 @@ impl Runtime {
         }
     }
 
-    /// Whether Slave's own agent may read the user's notes. One that a
+    /// Whether Henchmen's own agent may read the user's notes. One that a
     /// service runs sends on what it reads, as the agents of others do.
     pub(super) fn notes_open(&self) -> bool {
         self.config().conduit.on && self.conduit_key().exists()

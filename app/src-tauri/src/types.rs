@@ -48,7 +48,7 @@ pub enum ItemKind {
     Text,
     Tool,
     Error,
-    /// Slave's own remark: another agent took over.
+    /// Henchmen's own remark: another agent took over.
     Note,
     /// A part of the work given to another agent; the text is its answer.
     Member,
@@ -307,7 +307,7 @@ pub enum Step {
     Usage(Usage),
     /// Used since the last such step.
     Spent(Spent),
-    /// A local agent has no network: Slave uses this tool of Conduit for it.
+    /// A local agent has no network: Henchmen uses this tool of Conduit for it.
     Conduit {
         id: String,
         name: String,

@@ -28,7 +28,7 @@ function Pair({ onPaired }: { onPaired: () => void }) {
         }
       }}
     >
-      <h1>Slave</h1>
+      <h1>Henchmen</h1>
       <p>On your Mac: Phone, then "Pair a phone".</p>
       <label>
         Code
@@ -108,7 +108,7 @@ export function Phone() {
     );
   }, [setView, read]);
 
-  // from a notification, with Slave open or not
+  // from a notification, with Henchmen open or not
   useEffect(() => {
     if (!paired) return;
     const [, chat] = /^#chat=([\w-]+)$/.exec(location.hash) ?? [];
@@ -252,7 +252,7 @@ export function Phone() {
     <div className="phone">
       {banner}
       <div className="scroll">
-        <h1>Slave</h1>
+        <h1>Henchmen</h1>
         <Plans usage={usage} />
         <Alerts run={run} />
         {now.waiting.length > 0 && <h2>Waits for you</h2>}

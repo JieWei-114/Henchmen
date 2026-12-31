@@ -1,4 +1,4 @@
-//! Slave's core: it runs coding agents (their own command line programs), turns what they say into
+//! Henchmen's core: it runs coding agents (their own command line programs), turns what they say into
 //! one shape, and lets nothing be written or run before the user says yes.
 
 pub mod agent;
@@ -12,6 +12,7 @@ mod handover;
 pub mod local;
 mod lock;
 mod model;
+pub mod moved;
 pub mod rules;
 pub mod runtime;
 pub mod schedule;
@@ -20,7 +21,7 @@ pub mod teams;
 pub mod types;
 pub mod watch;
 
-/// Becomes one of Slave's own helper programs when this process was started as one. Called first
+/// Becomes one of Henchmen's own helper programs when this process was started as one. Called first
 /// in every `main`.
 pub fn run_if_asked() {
     local::run_if_asked();

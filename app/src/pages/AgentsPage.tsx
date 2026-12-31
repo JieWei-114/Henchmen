@@ -39,7 +39,7 @@ const NEW: AgentConfig = {
   uses: [],
 };
 
-/** What Slave has for agents, each only for those that are given it. */
+/** What Henchmen has for agents, each only for those that are given it. */
 const USES = [
   { id: 'found', name: 'What Watch found', title: 'It can look through what your watches collected' },
   { id: 'tell', name: 'Notify me', title: 'It can send you a notification, 6 an hour at most' },
@@ -53,7 +53,7 @@ function Fields({ agent, kept, connections, hasKey, found, onEyes, onKey, onChan
   hasKey: boolean;
   onKey: (key: string) => Promise<boolean>;
   connections: Connection[];
-  /** What Slave found out about it; none for a new one. */
+  /** What Henchmen found out about it; none for a new one. */
   found: Agent | undefined;
   onEyes: () => Promise<unknown>;
   onChange: (agent: AgentConfig) => void;
@@ -114,7 +114,7 @@ function Fields({ agent, kept, connections, hasKey, found, onEyes, onKey, onChan
           )}
           <p className="wide">
             {here
-              ? 'This server runs on your Mac, but Slave cannot tell whether it sends anything on. So it may not read offline folders.'
+              ? 'This server runs on your Mac, but Henchmen cannot tell whether it sends anything on. So it may not read offline folders.'
               : 'What you write, the files it reads and, with Conduit on, the notes it looks up go to this service, and it may charge you. It cannot read offline folders. If you change the address, give the key again.'}
           </p>
         </>

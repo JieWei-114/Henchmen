@@ -1,4 +1,6 @@
-# Slave
+# Henchmen
+
+**Every mastermind needs some.** Your AIs do the work, you give the orders.
 
 One desktop window for the AI agents on your Mac: Claude Code, Codex, any model behind an
 OpenAI-style address, and a model that runs on this Mac. You talk with them in one place, say what
@@ -41,10 +43,12 @@ Needs Rust 1.95 or later, Node 20 or later with pnpm, and Xcode's command line t
 cd app
 pnpm install
 pnpm dev       # the app, with hot reload
-pnpm bundle    # Slave.app, in src-tauri/target/release/bundle/macos
+pnpm bundle    # Henchmen.app, in src-tauri/target/release/bundle/macos
 ```
 
 The app is not signed with an Apple Developer ID.
+
+Before 0.4.0 it had another name. The first start copies its data over, and the old folder stays.
 
 Agents are added in the app, under **Team → Agents**. Claude Code and Codex use the login their own
 command line has; another service needs its address and your key. The local model, voice and the
@@ -69,10 +73,10 @@ Keys are shown to no agent. In an offline folder only the local model can work.
 ## Limits
 
 - An added tool that has begun to act cannot be forced to undo it: Stop ends the tool.
-- Messages that wait to be sent are kept in memory only. Slave asks before it closes while there are some.
+- Messages that wait to be sent are kept in memory only. Henchmen asks before it closes while there are some.
 - An agent on this Mac asks you in its answer, not with choices to press.
 - The browser tool runs outside the sandbox.
-- The sandbox of the other added tools closes the folders you closed, the offline ones and Slave's own
+- The sandbox of the other added tools closes the folders you closed, the offline ones and Henchmen's own
   data. It leaves the rest open: a tool can reach the internet, and read and write your other files.
 - An added tool says itself which of its parts only read, and those are not asked about. One that
   says so wrongly changes things without your yes: add only tools you trust.
@@ -94,7 +98,7 @@ silicon and a Python with `mlx-lm`, such as the one the studio sets up for itsel
 
 ```bash
 cd app/src-tauri/studio
-"$HOME/Library/Application Support/dev.vey.slave.next/studio/env/bin/python" -B test_studio.py
+"$HOME/Library/Application Support/dev.vey.henchmen/studio/env/bin/python" -B test_studio.py
 ```
 
 ## Where things are
@@ -106,7 +110,7 @@ app/src-tauri/studio the model studio (Python, MLX)
 app/src-tauri/tests  tests with stand-in agents
 ```
 
-The first Slave, an Angular and FastAPI chat over Ollama, is in the history before the rewrite.
+The first version, an Angular and FastAPI chat over Ollama, is in the history before the rewrite.
 
 ## License
 

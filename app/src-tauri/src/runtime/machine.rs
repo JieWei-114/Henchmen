@@ -184,10 +184,10 @@ fn agent(path: &str, args: Option<&String>) -> Option<&'static str> {
     named(file_name(path)).or_else(|| app(path).and_then(named)).or_else(script)
 }
 
-/// What Slave knows of its own processes.
+/// What Henchmen knows of its own processes.
 #[derive(Default)]
 struct Own {
-    slave: i32,
+    henchmen: i32,
     /// The first process of each, and what to call it.
     known: HashMap<i32, String>,
 }
@@ -214,10 +214,10 @@ impl Sorter<'_> {
     fn place(&self, p: &Process) -> (Kind, String, String) {
         let line = self.line(p.pid);
         if let Some(name) = line.iter().find_map(|p| self.own.known.get(&p.pid)) {
-            return (Kind::Ai, "Slave's agents".into(), name.clone());
+            return (Kind::Ai, "Henchmen's agents".into(), name.clone());
         }
-        if line.iter().any(|p| p.pid == self.own.slave) {
-            return (Kind::App, "Slave".into(), file_name(&p.path).into());
+        if line.iter().any(|p| p.pid == self.own.henchmen) {
+            return (Kind::App, "Henchmen".into(), file_name(&p.path).into());
         }
         // the outermost: what an agent starts belongs to it, another agent included
         let first = line.iter().rev().find_map(|p| {
@@ -299,7 +299,7 @@ pub fn memory_now() -> Result<Memory, String> {
 
 impl Runtime {
     fn own_processes(&self) -> Own {
-        let slave = i32::try_from(std::process::id()).unwrap_or_default();
+        let henchmen = i32::try_from(std::process::id()).unwrap_or_default();
         let running: Vec<(i32, String)> = {
             let live = lock(&self.live);
             live.iter().filter_map(|(chat, l)| Some((l.pid?, chat.clone()))).collect()
@@ -317,7 +317,7 @@ impl Runtime {
         if let Some(pid) = self.voice.process() {
             known.insert(pid, "Speech to text".into());
         }
-        Own { slave, known }
+        Own { henchmen, known }
     }
 
     /// Takes some hundredths of a second, and waits for other programs: not for the main thread.
@@ -369,7 +369,7 @@ impl Runtime {
         })
     }
 
-    /// Ends what Slave started and does not use now. A chat goes on with its next message.
+    /// Ends what Henchmen started and does not use now. A chat goes on with its next message.
     pub fn free_memory(&self) -> usize {
         self.end_idle() + usize::from(self.voice.rest())
     }
@@ -428,13 +428,13 @@ mod tests {
             process(43, 42, 30, "/opt/homebrew/bin/node"),
             process(44, 42, 60, "/opt/homebrew/bin/codex"),
             process(50, 1, 20_000, "/opt/homebrew/bin/python3.12"),
-            process(60, 1, 90, "/Applications/Slave.app/Contents/MacOS/slave"),
+            process(60, 1, 90, "/Applications/Henchmen.app/Contents/MacOS/henchmen"),
             process(61, 60, 300, "/usr/bin/sandbox-exec"),
             process(62, 61, 200, "claude"),
             process(63, 60, 2, "/bin/ps"),
         ];
         let known = HashMap::from([(61, "Claude: Fix it".to_owned())]);
-        let own = Own { slave: 60, known };
+        let own = Own { henchmen: 60, known };
         let args = "/opt/homebrew/bin/python3.12 /opt/homebrew/bin/mlx_lm.server --model x";
         let sorter = Sorter {
             all: processes.iter().map(|p| (p.pid, p)).collect(),
@@ -454,8 +454,8 @@ mod tests {
         assert_eq!(of("Docker"), (Kind::App, 3007));
         assert_eq!(of("Claude Code"), (Kind::Ai, 490));
         assert_eq!(of("MLX model"), (Kind::Ai, 20_000));
-        assert_eq!(of("Slave's agents"), (Kind::Ai, 500));
-        assert_eq!(of("Slave"), (Kind::App, 92));
+        assert_eq!(of("Henchmen's agents"), (Kind::Ai, 500));
+        assert_eq!(of("Henchmen"), (Kind::App, 92));
         assert_eq!(of("Orca"), (Kind::App, 5));
         let sum = |all: u64, g: &Group| all + g.memory;
         let all: u64 = processes.iter().map(|p| p.memory).sum();

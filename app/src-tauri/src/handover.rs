@@ -1,4 +1,4 @@
-//! What an agent is told of the part of a conversation it was not in. Put together from what Slave
+//! What an agent is told of the part of a conversation it was not in. Put together from what Henchmen
 //! kept, so changing agents costs no extra call.
 
 use crate::types::{Action, Item, ItemKind, Review, Tool, ToolStatus};

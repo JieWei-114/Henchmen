@@ -1,5 +1,5 @@
 //! The local agent end to end, in its real lock, with a stand-in for the model. This one program
-//! is the test, the agent (as Slave's own program is) and the model's server.
+//! is the test, the agent (as Henchmen's own program is) and the model's server.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -7,10 +7,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use henchmen_core::runtime::exam::Mark;
+use henchmen_core::runtime::{Event, Notice, Runtime, Timing};
+use henchmen_core::types::{Item, ItemKind, ToolStatus};
 use serde_json::{Value, json};
-use slave_core::runtime::exam::Mark;
-use slave_core::runtime::{Event, Notice, Runtime, Timing};
-use slave_core::types::{Item, ItemKind, ToolStatus};
 use tokio::sync::mpsc;
 
 /// Answers by what the last message says: a user's `call NAME {json}` becomes a tool call, a
@@ -88,7 +88,7 @@ fn answer(mut stream: TcpStream) -> Option<()> {
         let tool = |name: &str, args: Value| json!({ "tool_calls": [{ "id": "c", "function": { "name": name, "arguments": args.to_string() } }] });
         let say = |quote: &str| json!({ "content": format!("Tea is old [1].\n\n[1] \"{quote}\" https://tea.test/a") });
         let (delta, end) = if last["role"] == "user"
-            && text.contains("Slave looked up every quote and number")
+            && text.contains("Henchmen looked up every quote and number")
         {
             (say("tea is five thousand years old"), "stop")
         } else if last["role"] == "user" {
@@ -438,7 +438,7 @@ async fn an_offline_folder_is_closed_to_online_agents() {
 async fn the_user_searches_the_web_beside_a_chat() {
     let b = bench();
     let words = json!({ "words": "tea" });
-    let refused = slave_core::api::call(&b.runtime, "search_web", words.clone()).await;
+    let refused = henchmen_core::api::call(&b.runtime, "search_web", words.clone()).await;
     assert!(refused.unwrap_err().contains("no key for Conduit"));
     let (url, asked) = conduit();
     b.runtime.set_conduit_key("k").unwrap();
@@ -447,7 +447,7 @@ async fn the_user_searches_the_web_beside_a_chat() {
     config.conduit.url = url;
     config.conduit.on = false;
     b.runtime.set_config(config).unwrap();
-    let found = slave_core::api::call(&b.runtime, "search_web", words).await.unwrap();
+    let found = henchmen_core::api::call(&b.runtime, "search_web", words).await.unwrap();
     assert_eq!(found["hits"][0]["url"], "https://tea.test/a");
     assert_eq!(asked.lock().unwrap()[0]["arguments"]["queries"], json!(["tea"]));
 }
@@ -602,7 +602,7 @@ async fn in_an_exam_it_runs_commands_unasked_and_writes_only_in_its_copy() {
 }
 
 fn main() {
-    slave_core::run_if_asked();
+    henchmen_core::run_if_asked();
     let args: Vec<String> = std::env::args().collect();
     if let Some(at) = args.iter().position(|a| a == "--port") {
         return model(args[at + 1].parse().unwrap());
